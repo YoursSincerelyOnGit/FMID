@@ -1,14 +1,16 @@
 import type { ComponentType } from 'react';
 import type { Role } from './lib/roles';
+import { features } from './lib/env';
 
 export type AppRoute = {
   path: string; title: string; roles: Role[]; nav: boolean;
+  devOnly?: boolean;   // only exists in the dev (beta) build, see lib/env.ts
   load: () => Promise<{ default: ComponentType }>;
 };
 const ALL: Role[] = ['learner', 'facilitator', 'manager', 'admin', 'dedat'];
 
 /** Single source of truth for pages: routing, nav and role gates all read this. */
-export const routes: AppRoute[] = [
+const allRoutes: AppRoute[] = [
   { path: '/learner', title: 'Today', roles: ['learner'], nav: true, load: () => import('./pages/learner/LearnerToday') },
   { path: '/learner/attendance', title: 'My Attendance', roles: ['learner'], nav: true, load: () => import('./pages/learner/LearnerAttendance') },
   { path: '/learner/leave', title: 'My Leave', roles: ['learner'], nav: true, load: () => import('./pages/learner/LearnerLeave') },
@@ -25,8 +27,14 @@ export const routes: AppRoute[] = [
   { path: '/reports', title: 'Reports & Export', roles: ['manager', 'admin', 'dedat'], nav: true, load: () => import('./pages/register/Reports') },
   { path: '/admin/users', title: 'Users', roles: ['admin'], nav: true, load: () => import('./pages/admin/AdminUsers') },
   { path: '/admin/cohorts', title: 'Cohorts', roles: ['admin'], nav: true, load: () => import('./pages/admin/AdminCohorts') },
-  { path: '/admin/locations', title: 'Locations', roles: ['admin', 'manager'], nav: true, load: () => import('./pages/admin/AdminLocations') },
+  { path: '/locations', title: 'Locations', roles: ['facilitator', 'manager', 'admin'], nav: true, load: () => import('./pages/admin/AdminLocations') },
   { path: '/admin/placements', title: 'WIL Placements', roles: ['admin', 'manager'], nav: true, load: () => import('./pages/admin/AdminPlacements') },
   { path: '/admin/leave', title: 'Leave Settings', roles: ['admin'], nav: true, load: () => import('./pages/admin/AdminLeaveSettings') },
-  { path: '/beta', title: 'Beta Guide', roles: ALL, nav: true, load: () => import('./pages/beta/BetaGuide') },
+  // Dev-only page. The inline comparison lets the bundler drop the import (and the whole page) from production builds.
+  ...(import.meta.env.VITE_APP_ENV === 'dev'
+    ? [{ path: '/beta', title: 'Beta Guide', roles: ALL, nav: true, devOnly: true, load: () => import('./pages/beta/BetaGuide') } satisfies AppRoute]
+    : []),
 ];
+
+/** Production builds simply do not contain dev-only pages: they cannot be reached, not even by URL. */
+export const routes: AppRoute[] = allRoutes.filter((r) => !r.devOnly || features.betaGuide);

@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAction, useLoad } from '../../lib/useLoad';
 import { getPosition, query, rpc, uploadFile } from '../../lib/api/rpc';
-import { addDays, dateOf, fmtDay, fmtTime, saStart, saToday } from '../../lib/time';
+import { addDays, dateOf, fmtDay, saStart, saToday, sessionWindow } from '../../lib/time';
 import { METHOD_LABEL, STATUS_LABEL, type AttendanceRow, type SessionRow } from '../../lib/models';
 import { ActivityBadge, Empty, ErrorBanner, Loading, Page, StatusPill } from '../../components/ui';
 
@@ -60,7 +60,7 @@ export default function LearnerToday() {
             <div>
               <h3>{s.title}</h3>
               <ActivityBadge type={s.activity_type} />
-              <p className="muted" style={{ margin: '8px 0 0' }}>📍 {s.locations?.name} · ⏰ {fmtTime(s.starts_at)} – {fmtTime(s.ends_at)}<br />Check-in: {METHOD_LABEL[s.verification_method]}</p>
+              <p className="muted" style={{ margin: '8px 0 0' }}>📍 {s.locations?.name} · ⏰ {sessionWindow(s)}<br />Check-in: {METHOD_LABEL[s.verification_method]}</p>
             </div>
             <div style={{ textAlign: 'right' }}>
               {mine ? (<>
@@ -79,7 +79,7 @@ export default function LearnerToday() {
       {later.length === 0 ? <p className="muted">Nothing scheduled.</p> : (
         <div className="tablewrap"><table><tbody>
           {later.map((s) => (
-            <tr key={s.id}><td>{fmtDay(dateOf(s.starts_at))}</td><td>{fmtTime(s.starts_at)} – {fmtTime(s.ends_at)}</td><td>{s.title}</td><td><ActivityBadge type={s.activity_type} /></td><td>{s.locations?.name}</td></tr>
+            <tr key={s.id}><td>{fmtDay(dateOf(s.starts_at))}</td><td>{sessionWindow(s)}</td><td>{s.title}</td><td><ActivityBadge type={s.activity_type} /></td><td>{s.locations?.name}</td></tr>
           ))}
         </tbody></table></div>
       )}

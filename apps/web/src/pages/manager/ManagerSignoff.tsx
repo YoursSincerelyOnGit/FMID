@@ -24,7 +24,7 @@ export default function ManagerSignoff() {
     const bySession = new Map<string, { id: string; title: string; date: string; type: RegisterRow['activity_type']; total: number; verified: number; marked: number; locked: boolean }>();
     for (const r of rows) {
       const s = bySession.get(r.session_id) ?? { id: r.session_id, title: r.title, date: r.session_date, type: r.activity_type, total: 0, verified: 0, marked: 0, locked: false };
-      s.total++; if (r.verified) s.verified++; if (r.status) s.marked++; if (r.locked) s.locked = true;
+      s.total++; if (r.verified || !r.status) s.verified++;   // a missing row is auto-filled as absent at sign-off, nothing to verify if (r.status) s.marked++; if (r.locked) s.locked = true;
       bySession.set(r.session_id, s);
     }
     return { sessions: [...bySession.values()].sort((a, b) => a.date.localeCompare(b.date)), signoffs };

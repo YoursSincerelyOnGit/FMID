@@ -4,11 +4,13 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev": "vite --mode dev",
+    "build": "tsc -b && vite build --mode production",
+    "build:dev": "tsc -b && vite build --mode dev",
     "lint": "oxlint",
     "preview": "vite preview",
-    "types": "supabase gen types typescript --local > src/types/database.ts"
+    "types": "supabase gen types typescript --local > src/types/database.ts",
+    "preview:dev": "vite preview --mode dev"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.2",
