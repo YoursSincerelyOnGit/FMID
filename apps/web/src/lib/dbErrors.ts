@@ -9,7 +9,7 @@ const INTERNAL = /row-level security|permission denied|violates|duplicate key|do
 export function friendlyDbError(err: unknown): string {
   const e = err as { code?: string; message?: string } | null;
   if (!e) return 'Something went wrong. Please try again.';
-  if (e.code === '23503') return 'That record is still in use (for example a session that already has attendance), so it cannot be removed.';
+  if (e.code === '23503') return 'That record is still in use by other records (sessions, attendance or placements), so it cannot be deleted. For a location, untick Active to retire it instead.';
   if (e.message && e.code && PASS_THROUGH.has(e.code) && !INTERNAL.test(e.message)) return e.message;
   if (e.code === '42501') return 'You do not have permission to do that.';
   if (e.code === '23505') return 'That already exists.';

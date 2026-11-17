@@ -23,7 +23,7 @@ export default function FacilitatorSchedule() {
   }, [profile?.id]);
   const act = useAction();
   const [f, setF] = useState({ title: '', cohort: '', location: '', activity: 'microsoft' as ActivityType, method: 'geofence' as VerificationMethod,
-    from: saToday(), to: saToday(), start: '08:00', end: '16:00', weekdaysOnly: true, skipHolidays: true });
+    from: saToday(), to: saToday(), start: '08:00', end: '16:00', openEnded: false, weekdaysOnly: true, skipHolidays: true });
 
   const dates = useMemo(() => {
     const out: string[] = []; if (!f.from || !f.to || f.to < f.from) return out;
@@ -37,11 +37,13 @@ export default function FacilitatorSchedule() {
 
   if (loading && !data) return <Loading />;
   const submit = (e: SyntheticEvent) => { e.preventDefault();
-    if (f.end <= f.start) return act.setError('End time must be after the start time.');
+    if (!f.openEnded && f.end <= f.start) return act.setError('End time must be after the start time.');
     if (!dates.length) return act.setError('No dates selected.');
     act.run(async () => {
       const rows = dates.map((d) => ({ cohort_id: f.cohort, location_id: f.location, title: f.title || ACTIVITY[f.activity].label,
-        activity_type: f.activity, verification_method: f.method, starts_at: saTs(d, f.start), ends_at: saTs(d, f.end) }));
+        activity_type: f.activity, verification_method: f.method, starts_at: saTs(d, f.start),
+        // open-ended: no planned end, the facilitator ends the session manually (the database sets an end-of-day safety cap)
+        ...(f.openEnded ? { open_ended: true } : { ends_at: saTs(d, f.end) }) }));
       await rpc('create_sessions', { p_rows: rows });   // one call, one transaction
       nav('/facilitator');
     });
@@ -63,9 +65,10 @@ export default function FacilitatorSchedule() {
           <Field label="First day"><input type="date" required value={f.from} onChange={(e) => set('from', e.target.value)} /></Field>
           <Field label="Last day (same as first for one session)"><input type="date" required min={f.from} value={f.to} onChange={(e) => set('to', e.target.value)} /></Field>
           <Field label="Start time"><input type="time" required value={f.start} onChange={(e) => set('start', e.target.value)} /></Field>
-          <Field label="End time"><input type="time" required value={f.end} onChange={(e) => set('end', e.target.value)} /></Field>
+          {!f.openEnded && <Field label="End time"><input type="time" required value={f.end} onChange={(e) => set('end', e.target.value)} /></Field>}
         </div>
         <div className="row">
+          <label className="row"><input type="checkbox" checked={f.openEnded} onChange={(e) => set('openEnded', e.target.checked)} /> No fixed end time (I will end the session myself)</label>
           <label className="row"><input type="checkbox" checked={f.weekdaysOnly} onChange={(e) => set('weekdaysOnly', e.target.checked)} /> Weekdays only</label>
           <label className="row"><input type="checkbox" checked={f.skipHolidays} onChange={(e) => set('skipHolidays', e.target.checked)} /> Skip public holidays</label>
         </div>

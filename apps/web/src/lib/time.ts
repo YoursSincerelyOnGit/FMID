@@ -25,3 +25,7 @@ export const isWeekend = (isoDate: string) => [0, 6].includes(new Date(`${isoDat
 export const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('en-ZA', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
 export const fmtDay = (isoDate: string) => new Date(`${isoDate}T12:00:00Z`).toLocaleDateString('en-ZA', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
 export const fmtDateTime = (iso: string) => new Date(iso).toLocaleString('en-ZA', { timeZone: TZ, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** "08:00 – 16:00", or "08:00 – until ended" while an open-ended session has not been ended yet. */
+export const sessionWindow = (s: { starts_at: string; ends_at: string; open_ended?: boolean; closed_at?: string | null }) =>
+  `${fmtTime(s.starts_at)} – ${s.open_ended && !s.closed_at ? 'until ended' : fmtTime(s.ends_at)}`;

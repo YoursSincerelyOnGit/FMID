@@ -19,7 +19,7 @@ export const STATUS_LABEL: Record<AttendanceStatus, string> = {
 export type SessionRow = {
   id: string; cohort_id: string; location_id: string; facilitator_id: string; title: string;
   activity_type: ActivityType; verification_method: VerificationMethod;
-  starts_at: string; ends_at: string; is_active: boolean; is_live: boolean; closed_at: string | null;
+  starts_at: string; ends_at: string; is_active: boolean; is_live: boolean; open_ended: boolean; closed_at: string | null;
   late_after_minutes: number;
   locations?: { name: string } | null; cohorts?: { name: string } | null;
 };
@@ -45,5 +45,5 @@ export type LeaveBalance = {
 export type Cohort = { id: string; name: string; starts_on: string | null; ends_on: string | null };
 export type LocationRow = {
   id: string; name: string; address: string | null; latitude: number; longitude: number;
-  radius_meters: number; location_type: string; is_active: boolean;
+  radius_meters: number; location_type: string; is_active: boolean; created_by: string | null;
 };

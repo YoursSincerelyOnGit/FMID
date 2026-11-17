@@ -1,73 +1,47 @@
-# FMID Digital Register (rebuilt)
+# FMID Digital Register
 
-React + Vite + TypeScript (strict) + Supabase. Geofenced attendance, facilitator + manager sign-off with locking,
-leave with automatic balances, issues, and DEDAT register export.
+React + Vite + TypeScript (strict) + Supabase. Geofenced attendance, exception-based facilitator verification, manager period sign-off with locking, leave with automatic balances, issues, and DEDAT register export.
 
 ```
-supabase/migrations   history kept (01-04, already on your remote) + reset + new schema + fixes + restore
-supabase/functions    invite-user (Edge Function: only way to create users)
-supabase/tests        role-based SQL smoke tests
-apps/web              the React app (22 pages)
+apps/web                 the React app
+supabase/migrations      the schema (order matters; never edit a pushed file)
+supabase/functions       invite-user (Edge Function: single + bulk learner creation)
+supabase/tests           role-based SQL smoke tests (read every "expect" line)
+supabase/environments.json   project refs for dev / production
+scripts/                 create-demo-users.mjs (dev/local only), db-push.mjs (guarded deploy)
+docs/                    ENVIRONMENTS.md, GUIDE_ADDENDUM.md  (+ FMID_SYSTEM_GUIDE.md.pdf, the main guide)
 ```
 
-## Why the previous build failed (root causes)
-| Symptom | Cause in the old code |
+## Read this first
+- **What the system is and how it works:** `FMID_SYSTEM_GUIDE.md.pdf`, then `docs/GUIDE_ADDENDUM.md` (everything changed since). Paste both into an AI chat before asking it to change code.
+- **Two environments (dev and master):** `docs/ENVIRONMENTS.md`.
+
+## Quick start (local)
+1. Docker + Supabase CLI. `supabase start`, then `supabase db reset` (applies every migration + `seed.sql`).
+2. `cd apps/web && cp .env.dev.example .env.dev.local`, fill in the URL + anon key printed by `supabase status`, `npm install`, `npm run dev`.
+3. Demo accounts (dev/local only): from the repo root `node scripts/create-demo-users.mjs` (password is printed by the script). Accounts: learner, learner2, facilitator, manager, admin, dedat `@fmid-demo.com`.
+4. Tests: run the four files in `supabase/tests/` in order (`rls_smoke`, `rls_smoke_fixes`, `rls_smoke_workflow`).
+5. After any schema change: `npm run types` (in `apps/web`).
+
+## Scripts (`apps/web`)
+| Command | Does |
 |---|---|
-| "column cohort_id does not exist" on Today / Roster | `profiles` never got a `cohort_id` (migration 02 never added it) |
-| Roster "Start live session" failed | `sessions.is_live` column did not exist |
-| Check-in button always errored | `mark_attendance` function was never created |
-| Anyone with the public key could read/write everything | **No row level security anywhere** (no `enable row level security`, no policies, default grants left on) |
-| Locking only half worked | trigger ignored DELETE, used UTC `::date` (wrong day near midnight SAST), and `signoffs` could be written by anyone |
-| Roster showed "Not marked" for everyone | attendance join returned an object but code read `[0]` |
-| No automation | no pg_cron jobs: sessions never opened/closed, absentees never recorded |
-| Leave/issues pages impossible | no balance logic, no working-day maths, no RPCs |
+| `npm run dev` | dev server in **dev** mode (Beta Guide, DEV strip) |
+| `npm run build:dev` | build for the **dev** site |
+| `npm run build` | build for **production** (clean: no beta UI) |
+| `npm run lint`, `npm run types` | oxlint, regenerate Supabase types |
 
-## Deploying to your existing Supabase project
-The remote already has old migrations 01-04 applied. They are left untouched (history must match).
-`20261115090000_reset_failed_schema.sql` drops the broken tables, **keeping users and roles** (backed up and restored by `…100020`).
-**Sessions, attendance, leave, issues, locations and cohorts created in the failed build are discarded.**
-
-1. Install the Supabase CLI, then `supabase login` and `supabase link --project-ref <your-ref>`.
-2. Try it locally first (needs Docker): `supabase start && supabase db reset` then run both files in `supabase/tests/`.
-3. `supabase db push` (staging first, then production).
-4. Bootstrap the first admin once (the only manual SQL): `update public.profiles set role='admin' where email='you@example.com';`
-5. Edge Function: `supabase functions deploy invite-user` and `supabase secrets set SITE_URL=https://your-app-url`.
-6. Hosted Auth settings (Dashboard > Authentication; config.toml only applies locally): disable sign-ups, enable email confirmations, minimum password length 10, add `<site>/auth/callback` to Redirect URLs.
-7. `cd apps/web && cp .env.example .env.local` (fill URL + anon key), `npm install`, `npm run dev`.
-8. In the app as admin: Leave Settings (check entitlements with the PM), Cohorts, Locations (real coordinates), Users (invite), assign learners to a cohort.
-
-## Change log
-### New migrations (database)
-- `20261115090000_reset_failed_schema.sql` – backs up profiles, drops the failed tables/functions/enum, removes the old auth trigger.
-- `…100001-100008` – the FMID schema: profiles + role helpers, cohorts/locations/facilitators, sessions, attendance (+append-only audit, snapshot of the site at check-in), leave + issues, storage buckets and policies, cron, sign-offs with locking.
-- `…100009_fixes_after_review.sql`
-  - `profiles.joined_on / exit_on`: late joiners and dropouts no longer get fake absences (`fill_session_attendance`, `admin_update_profile`).
-  - `sessions.closed_at`; cron no longer reopens a session a facilitator closed; `set_session_window()` RPC; clients can no longer edit `is_active/is_live/closed_at` directly (column-level grants).
-  - Sessions with attendance cannot be deleted (FK `restrict`), and deletes in a signed period are blocked.
-  - `mark_attendance`: blocks check-in during approved leave and on evidence sessions. New `submit_evidence()` so learners upload their own proof.
-  - `decide_leave`: approving leave now turns already-recorded `absent` rows into `on_leave` (unsigned periods only).
-  - Leave privacy: DEDAT no longer reads leave reasons/documents; new `leave_register` and `leave_balances` views expose only what reporting needs. `leave_types.code` added for register codes (L, SL, ML).
-  - DEDAT can open evidence files. `register_rows()` returns the whole register in one call. `accept_consent()` (POPIA). `beta_feedback` table.
-- `…100020_restore_profiles.sql` – every auth user gets a profile again with their old role.
-
-### New / changed server code
-- `supabase/functions/invite-user/index.ts` – admin-only user creation (service-role key never in the browser).
-- `supabase/config.toml` – sign-ups off, 10-char passwords, email confirmations, correct Vite port (5173), invite-user function.
-- `supabase/seed.sql` – local demo data (placeholders flagged).
-
-### Web app (`apps/web`) – all pages
-- Shared: Login (+ forgot password), AuthCallback, SetPassword, Unauthorized, consent gate, role-gated routes driven by one `routes.ts`.
-- Learner: Today (activity colours, check-in, evidence upload, next 14 days), My Attendance, My Leave (balances, request, cancel), Report an Issue (+ thread, optional WhatsApp click-to-chat).
-- Facilitator: Today's Sessions (live counts, drop-in session), Schedule (single or bulk, skips weekends/holidays, ONE database call), Session Roster (open/close, correct/mark with reason or evidence, verify & sign off).
-- Manager: Dashboard, Sign-off (period, per-session verification, lock; admin can reopen with reason), Leave Approvals, Issues inbox.
-- Register & reports: Cohort Register grid, Learner History (audit trail), Reports (CSV, print/PDF, DRAFT watermark when unsigned, sign-off block, leave report).
-- Admin: Users, Cohorts (+ facilitators), Locations (map picker from the old build), WIL Placements, Leave Settings (+ public holidays). Beta Guide with feedback.
-- Old files replaced: the 1-file-per-page `style={{}}` pages, direct table writes for sessions/attendance, `any` types, local-time day boundaries (now fixed SAST).
-- Removed: `.env.local`, `.vs/`, unused assets. `.gitignore` now really ignores env files.
+## What changed in this update (2026-11-17)
+1. **Admin can delete locations**; **facilitators can add locations** (and edit their own; radius max 500 m). Route is now `/locations`.
+2. **Facilitators only review exceptions.** GPS check-ins, system absences/leave and facilitator-made marks are verified automatically; only learner-submitted evidence waits for approval. One trigger (`attendance_auto_verify`) holds the rule.
+3. **Approve everything at once:** "Approve all finished sessions" on Today's Sessions (`verify_sessions`) and "Approve all N pending" on a roster.
+4. **Optional session length:** "No fixed end time" when scheduling; live sessions can omit minutes. The facilitator presses **End session**. A forgotten session closes itself at midnight.
+5. **Bulk upload of learners (admin):** CSV `full_name,email[,cohort]`, preview + validation, invite emails or silent creation, per-row results.
+6. **Environments:** `dev` (Beta Guide, DEV strip, demo hints) and `master` (clean and professional), separate Supabase projects, guarded deploy script, CI.
+7. **Polish:** new design system, brand header, footer, sign-in page; dead files removed.
+Full detail and file-by-file map: `docs/GUIDE_ADDENDUM.md`.
 
 ## Not done / next
-- **Not executed here:** I had no Postgres or Supabase in my environment. SQL was reviewed line-by-line against the existing schema and the web app passes `tsc --strict` (44 files), but run `db reset` + the two smoke files and read every "expect" line before trusting it. `vite build` was not run either (my copy of the dependencies was Windows-only).
-- Excel: export is CSV (opens in Excel) + print-to-PDF. Add SheetJS once the real DEDAT template is available.
-- Issue emails to managers: add a Database Webhook or a small Edge Function on `issues` insert.
-- Hosts' (WIL supervisor) sign-off, QR/rotating code check-in: out of scope for the beta.
-- Run `npm run types` once the DB exists, then replace the loose row types in `src/lib/models.ts` with generated ones.
+- The new migration, Edge Function and production build tree-shaking were not run where this update was authored (type-check and CSV parser were). Follow the verification list at the end of `docs/GUIDE_ADDENDUM.md`.
+- Excel export (CSV + print/PDF today), emailing managers about new issues, QR check-in, host-supervisor sign-off.
+- Open decisions: late cut-off (15 min placeholder), leave entitlements/accrual, who approves leave, the DEDAT template, POPIA retention period.

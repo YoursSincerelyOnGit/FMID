@@ -16,7 +16,7 @@ export default function Login() {
   async function submit(e: SyntheticEvent) {
     e.preventDefault(); setBusy(true); setError(null);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setError('Incorrect email or password.');
+      if (error) setError(`Error: ${error.message}`);
     setBusy(false);
   }
   return (

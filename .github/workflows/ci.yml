@@ -1,0 +1,25 @@
+# Runs on every pull request into dev or master, and on pushes to them.
+# It only CHECKS (types + both builds). Deploying is done with scripts/db-push.mjs and your host's git integration.
+name: ci
+on:
+  pull_request: { branches: [dev, master] }
+  push: { branches: [dev, master] }
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/web } }
+    env:
+      # dummy values: the build only needs them to exist, nothing is contacted
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_ANON_KEY: ci-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npm run build:dev
+      - run: npm run build
+      - name: Production bundle must not contain beta UI
+        run: |
+          if grep -rl "test version loaded with demo data" dist >/dev/null 2>&1; then echo "Beta guide code found in the production bundle"; exit 1; fi

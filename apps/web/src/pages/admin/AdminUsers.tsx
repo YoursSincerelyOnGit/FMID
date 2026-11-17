@@ -5,6 +5,7 @@ import { useAction, useLoad } from '../../lib/useLoad';
 import { query, rpc } from '../../lib/api/rpc';
 import { roleLabel, type Role } from '../../lib/roles';
 import type { Cohort } from '../../lib/models';
+import { BulkLearnerUpload } from '../../components/BulkLearnerUpload';
 import { ErrorBanner, Field, Loading, OkBanner, Page } from '../../components/ui';
 
 type P = { id: string; full_name: string | null; email: string | null; role: Role; cohort_id: string | null; is_active: boolean; exit_on: string | null };
@@ -38,6 +39,7 @@ export default function AdminUsers() {
   return (
     <Page title="Users" sub="Invite people, set roles, assign learners to a cohort. A learner's attendance obligation starts on the day they are assigned.">
       <ErrorBanner msg={error ?? act.error} /><OkBanner msg={act.ok} />
+      <BulkLearnerUpload cohorts={data?.cohorts ?? []} onDone={reload} />
       <form onSubmit={invite} className="card stack">
         <h3>Invite a user</h3>
         <div className="grid3">
