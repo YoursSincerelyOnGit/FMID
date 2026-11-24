@@ -31,7 +31,7 @@ export default function ManagerLeave() {
       {!data?.pending.length ? <Empty>No pending requests.</Empty> : data.pending.map((r) => { const b = bal(r); return (
         <div key={r.id} className="card">
           <div className="row between"><strong>{r.profiles?.full_name}</strong><span>{r.leave_types?.name} · {r.starts_on} → {r.ends_on} · {r.working_days} working day(s)</span></div>
-          {b && r.leave_types?.category === 'ordinary' && <div className="muted">Balance: {b.remaining_days} of {b.annual_days} days left (pending {b.pending_days})</div>}
+          {b && r.leave_types?.category === 'ordinary' && <div className="muted">Balance: {b.remaining_days} of {b.entitled_days} days {b.accrual_days_worked ? `earned (${b.days_worked} days worked)` : 'this year'} left, pending {b.pending_days}{b.expires_on ? ` · expires ${b.expires_on}` : ''}</div>}
           {r.reason && <p style={{ margin: '6px 0' }}>“{r.reason}”</p>}
           {r.attachment_path && <button className="btn" onClick={() => openPrivateFile('leave-documents', r.attachment_path!).catch((e) => act.setError(e.message))}>View document</button>}
           <div className="row" style={{ marginTop: 8 }}>

@@ -4,9 +4,11 @@ import { useAction, useLoad } from '../../lib/useLoad';
 import { query, write } from '../../lib/api/rpc';
 import { ErrorBanner, Field, Loading, OkBanner, Page } from '../../components/ui';
 
-type LT = { id: string; name: string; code: string; category: 'ordinary' | 'extended'; annual_days: number; counts_against_balance: boolean; requires_attachment: boolean; is_active: boolean };
+type LT = { id: string; name: string; code: string; category: 'ordinary' | 'extended'; annual_days: number; accrual_days_worked: number | null; counts_against_balance: boolean; requires_attachment: boolean; is_active: boolean };
 type Hol = { holiday_on: string; name: string };
-const blank = { name: '', code: 'L', category: 'ordinary' as LT['category'], annual_days: 0, counts_against_balance: true, requires_attachment: false };
+const blank = { name: '', code: 'L', category: 'ordinary' as LT['category'], annual_days: 0, accrual_days_worked: null as number | null, counts_against_balance: true, requires_attachment: false };
+/** '' (or 0) = fixed amount per year; otherwise 1 day of leave per this many days worked */
+const toAccrual = (v: string) => (v.trim() === '' || Number(v) <= 0 ? null : Number(v));
 
 export default function AdminLeaveSettings() {
   const { data, error, loading, reload } = useLoad(async () => {
@@ -23,22 +25,24 @@ export default function AdminLeaveSettings() {
   const upd = (id: string, p: Partial<LT>) => act.run(async () => { await write(supabase.from('leave_types').update(p).eq('id', id)); reload(); });
   if (loading && !data) return <Loading />;
   return (
-    <Page title="Leave Settings" sub="Leave types and entitlements come from the learnership agreement. Public holidays are excluded from working-day counts.">
+    <Page title="Leave Settings" sub="Leave types and entitlements come from the learnership agreement. A type can build up from days worked (1 day per N days a learner is present or late; no yearly reset; what is left expires 6 months after the cohort ends) or be a fixed number of days per calendar year. Public holidays are excluded from working-day counts.">
       <ErrorBanner msg={error ?? act.error} /><OkBanner msg={act.ok} />
       <form onSubmit={addType} className="card stack"><h3>Add leave type</h3>
         <div className="grid3">
           <Field label="Name"><input required value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} /></Field>
           <Field label="Register code (e.g. SL, ML)"><input required maxLength={4} value={t.code} onChange={(e) => setT({ ...t, code: e.target.value.toUpperCase() })} /></Field>
           <Field label="Category"><select value={t.category} onChange={(e) => setT({ ...t, category: e.target.value as LT['category'] })}><option value="ordinary">Ordinary (has a balance)</option><option value="extended">Extended (maternity etc.)</option></select></Field>
-          <Field label="Days per year"><input type="number" min={0} step={0.5} value={t.annual_days} onChange={(e) => setT({ ...t, annual_days: Number(e.target.value) })} /></Field>
+          <Field label="Builds up: 1 day per N days worked (blank = fixed per year)"><input type="number" min={1} step={0.5} placeholder="e.g. 17" value={t.accrual_days_worked ?? ''} onChange={(e) => setT({ ...t, accrual_days_worked: toAccrual(e.target.value) })} /></Field>
+          {t.accrual_days_worked == null && <Field label="Days per year"><input type="number" min={0} step={0.5} value={t.annual_days} onChange={(e) => setT({ ...t, annual_days: Number(e.target.value) })} /></Field>}
         </div>
         <div className="row">
           <label className="row"><input type="checkbox" checked={t.counts_against_balance} onChange={(e) => setT({ ...t, counts_against_balance: e.target.checked })} /> Counts against balance</label>
           <label className="row"><input type="checkbox" checked={t.requires_attachment} onChange={(e) => setT({ ...t, requires_attachment: e.target.checked })} /> Requires document</label>
         </div><div><button className="btn primary" disabled={act.busy}>Add</button></div></form>
-      <div className="tablewrap"><table><thead><tr><th>Name</th><th>Code</th><th>Category</th><th>Days / year</th><th>Document</th><th>Active</th></tr></thead>
+      <div className="tablewrap"><table><thead><tr><th>Name</th><th>Code</th><th>Category</th><th>1 day per N days worked</th><th>Days / year (fixed)</th><th>Document</th><th>Active</th></tr></thead>
         <tbody>{data?.types.map((x) => <tr key={x.id}><td>{x.name}</td><td>{x.code}</td><td>{x.category}</td>
-          <td><input type="number" min={0} step={0.5} style={{ width: 90 }} defaultValue={x.annual_days} onBlur={(e) => Number(e.target.value) !== x.annual_days && upd(x.id, { annual_days: Number(e.target.value) })} /></td>
+          <td><input type="number" min={1} step={0.5} style={{ width: 90 }} placeholder="fixed" defaultValue={x.accrual_days_worked ?? ''} onBlur={(e) => toAccrual(e.target.value) !== x.accrual_days_worked && upd(x.id, { accrual_days_worked: toAccrual(e.target.value) })} /></td>
+          <td><input disabled={x.accrual_days_worked != null} type="number" min={0} step={0.5} style={{ width: 90 }} defaultValue={x.annual_days} onBlur={(e) => Number(e.target.value) !== x.annual_days && upd(x.id, { annual_days: Number(e.target.value) })} /></td>
           <td><input type="checkbox" checked={x.requires_attachment} onChange={(e) => upd(x.id, { requires_attachment: e.target.checked })} /></td>
           <td><input type="checkbox" checked={x.is_active} onChange={(e) => upd(x.id, { is_active: e.target.checked })} /></td></tr>)}</tbody></table></div>
       <h2>Public holidays</h2>

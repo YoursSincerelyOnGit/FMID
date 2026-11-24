@@ -26,6 +26,7 @@ export default function LearnerLeave() {
   if (loading && !data) return <Loading />;
   const type = data?.types.find((t) => t.id === typeId);
   const ordinary = (data?.balances ?? []).filter((b) => b.category === 'ordinary');
+  const typeBal = data?.balances.find((b) => b.leave_type_id === typeId);
   const extended = (data?.balances ?? []).filter((b) => b.category === 'extended');
 
   const submit = (e: SyntheticEvent) => { e.preventDefault(); act.run(async () => {
@@ -35,13 +36,14 @@ export default function LearnerLeave() {
   }, 'Leave request sent to your manager.'); };
 
   return (
-    <Page title="My Leave" sub="Working days only (weekends and public holidays are not counted). Balances update when a manager approves.">
+    <Page title="My Leave" sub="Working days only (weekends and public holidays are not counted). Annual and sick leave build up from the days you attend; balances update when a manager approves.">
       <ErrorBanner msg={error ?? act.error} /><OkBanner msg={act.ok} />
       <div className="grid3">
         {ordinary.map((b) => (
           <div key={b.leave_type_id} className="card"><h3>{b.name}</h3>
-            <div style={{ fontSize: 28, fontWeight: 700 }}>{b.remaining_days}<span className="muted"> / {b.annual_days} days left</span></div>
-            <div className="muted">Taken {b.taken_days} · Pending {b.pending_days}</div></div>))}
+            <div style={{ fontSize: 28, fontWeight: 700 }}>{b.remaining_days}<span className="muted"> / {b.entitled_days} days {b.accrual_days_worked ? 'earned' : 'this year'}</span></div>
+            <div className="muted">Taken {b.taken_days} · Pending {b.pending_days}</div>
+            {b.accrual_days_worked != null && <AccrualInfo b={b} />}</div>))}
       </div>
       {extended.length > 0 && (<><h2>Extended leave</h2><div className="grid3">
         {extended.map((b) => <div key={b.leave_type_id} className="card"><h3>{b.name}</h3><div className="muted">Does not use your ordinary balance. Taken {b.taken_days} day(s) · Pending {b.pending_days}</div></div>)}</div></>)}
@@ -50,9 +52,11 @@ export default function LearnerLeave() {
       <form onSubmit={submit} className="card stack" style={{ maxWidth: 520 }}>
         <Field label="Leave type"><select required value={typeId} onChange={(e) => setTypeId(e.target.value)}>
           <option value="">Select…</option>{data?.types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.category === 'extended' ? ' (extended)' : ''}</option>)}</select></Field>
+        {typeBal && type?.category === 'ordinary' && (
+          <div className="muted">Available: {Math.max(0, typeBal.remaining_days - typeBal.pending_days)} day(s){typeBal.expires_on ? `, to be taken by ${typeBal.expires_on}` : ''}</div>)}
         <div className="grid2">
-          <Field label="From"><input type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-          <Field label="To"><input type="date" required min={start} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+          <Field label="From"><input type="date" required max={typeBal?.expires_on ?? undefined} value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+          <Field label="To"><input type="date" required min={start} max={typeBal?.expires_on ?? undefined} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
         </div>
         <Field label="Reason (optional)"><textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         <Field label={`Supporting document ${type?.requires_attachment ? '(required)' : '(optional)'} — PDF/JPG/PNG, max 5 MB`}>
@@ -70,5 +74,17 @@ export default function LearnerLeave() {
               <td>{r.status === 'pending' && <button className="btn" onClick={() => act.run(async () => { await rpc('cancel_leave', { p_id: r.id }); reload(); })}>Cancel</button>}</td></tr>))}</tbody>
         </table></div>)}
     </Page>
+  );
+}
+
+/** Built-up leave: how it is earned, when the next day comes, and when what is left expires. */
+function AccrualInfo({ b }: { b: LeaveBalance }) {
+  const per = b.accrual_days_worked!;
+  const toNext = Math.ceil((Math.floor(b.days_worked / per) + 1) * per - b.days_worked);
+  return (
+    <div className="muted" style={{ marginTop: 6 }}>
+      1 day per {per} days worked · {b.days_worked} worked · next day after {toNext} more
+      {b.expires_on && <div style={b.expired ? { color: 'var(--danger, #b42318)' } : undefined}>{b.expired ? `Expired on ${b.expires_on}` : `Use by ${b.expires_on} (6 months after your cohort ends)`}</div>}
+    </div>
   );
 }

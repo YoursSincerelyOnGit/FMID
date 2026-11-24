@@ -285,13 +285,13 @@ isOneToOne: false
                   ]
                 },"leave_types": {
                   Row: {
-                    "annual_days": number,"category": string,"code": string | null,"counts_against_balance": boolean,"id": string,"is_active": boolean,"name": string,"requires_attachment": boolean
+                    "accrual_days_worked": number | null,"annual_days": number,"category": string,"code": string | null,"counts_against_balance": boolean,"id": string,"is_active": boolean,"name": string,"requires_attachment": boolean
                   }
                   Insert: {
-                    "annual_days"?: number,"category"?: string,"code"?: string | null,"counts_against_balance"?: boolean,"id"?: string,"is_active"?: boolean,"name": string,"requires_attachment"?: boolean
+                    "accrual_days_worked"?: number | null,"annual_days"?: number,"category"?: string,"code"?: string | null,"counts_against_balance"?: boolean,"id"?: string,"is_active"?: boolean,"name": string,"requires_attachment"?: boolean
                   }
                   Update: {
-                    "annual_days"?: number,"category"?: string,"code"?: string | null,"counts_against_balance"?: boolean,"id"?: string,"is_active"?: boolean,"name"?: string,"requires_attachment"?: boolean
+                    "accrual_days_worked"?: number | null,"annual_days"?: number,"category"?: string,"code"?: string | null,"counts_against_balance"?: boolean,"id"?: string,"is_active"?: boolean,"name"?: string,"requires_attachment"?: boolean
                   }
                   Relationships: [
                     
@@ -426,7 +426,7 @@ isOneToOne: false
           Views: {
             "leave_balances": {
                   Row: {
-                    "annual_days": number | null,"category": string | null,"learner_id": string | null,"leave_type_id": string | null,"name": string | null,"pending_days": number | null,"remaining_days": number | null,"taken_days": number | null,"year": number | null
+                    "accrual_days_worked": number | null,"annual_days": number | null,"category": string | null,"code": string | null,"days_worked": number | null,"entitled_days": number | null,"expired": boolean | null,"expires_on": string | null,"full_name": string | null,"learner_id": string | null,"leave_type_id": string | null,"name": string | null,"pending_days": number | null,"remaining_days": number | null,"taken_days": number | null,"year": number | null
                   }
                   Relationships: [
                     

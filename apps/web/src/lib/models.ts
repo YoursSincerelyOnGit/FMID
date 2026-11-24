@@ -41,6 +41,10 @@ export type LeaveRegisterRow = {
 export type LeaveBalance = {
   learner_id: string; full_name: string | null; leave_type_id: string; name: string; code: string;
   category: 'ordinary' | 'extended'; annual_days: number; taken_days: number; pending_days: number; remaining_days: number;
+  /** set = built up: 1 day per this many days worked (no yearly reset). null = fixed annual_days per calendar year */
+  accrual_days_worked: number | null; days_worked: number; entitled_days: number;
+  /** built-up leave only: leftover days expire on this date (6 months after the cohort ends) */
+  expires_on: string | null; expired: boolean;
 };
 export type Cohort = { id: string; name: string; starts_on: string | null; ends_on: string | null };
 export type LocationRow = {

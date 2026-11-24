@@ -9,11 +9,12 @@ insert into public.locations (id, name, address, latitude, longitude, radius_met
   ('33333333-3333-3333-3333-333333333334', 'Exam Centre (placeholder)',         'TBC', -28.7400, 24.7600, 150, 'exam_centre'),
   ('33333333-3333-3333-3333-333333333335', 'Host Employer A (placeholder)',     'TBC', -28.7300, 24.7700, 100, 'host_employer');
 
-insert into public.leave_types (name, code, category, annual_days, counts_against_balance, requires_attachment) values
-  ('Annual Leave',          'AL', 'ordinary', 15, true,  false),
-  ('Sick Leave',            'SL', 'ordinary', 10, true,  true),
-  ('Family Responsibility', 'FR', 'ordinary',  3, true,  false),
-  ('Maternity Leave',       'ML', 'extended',  0, false, true);
+-- accrual_days_worked: 1 day of leave per N days worked (null = fixed annual_days per calendar year)
+insert into public.leave_types (name, code, category, annual_days, accrual_days_worked, counts_against_balance, requires_attachment) values
+  ('Annual Leave',          'AL', 'ordinary', 15,   17, true,  false),
+  ('Sick Leave',            'SL', 'ordinary', 10,   26, true,  true),
+  ('Family Responsibility', 'FR', 'ordinary',  3, null, true,  false),
+  ('Maternity Leave',       'ML', 'extended',  0, null, false, true);
 
 insert into public.public_holidays (holiday_on, name) values
   ('2026-12-16', 'Day of Reconciliation'), ('2026-12-25', 'Christmas Day'), ('2026-12-26', 'Day of Goodwill'),
