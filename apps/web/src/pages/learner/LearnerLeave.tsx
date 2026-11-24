@@ -6,14 +6,15 @@ import { query, rpc, uploadFile } from '../../lib/api/rpc';
 import type { LeaveBalance } from '../../lib/models';
 import { Empty, ErrorBanner, Field, Loading, OkBanner, Page, StatusPill } from '../../components/ui';
 
-type LeaveType = { id: string; name: string; code: string; category: 'ordinary' | 'extended'; requires_attachment: boolean };
+type LeaveType = { id: string; name: string; code: string; category: 'ordinary' | 'extended'; requires_attachment: boolean; manager_only?: boolean };
 type Req = { id: string; starts_on: string; ends_on: string; working_days: number; status: string; reason: string | null; decision_note: string | null; leave_types: { name: string } | null };
 
 export default function LearnerLeave() {
   const { profile } = useAuth();
   const { data, error, loading, reload } = useLoad(async () => {
     const [types, balances, reqs] = await Promise.all([
-      query<LeaveType[]>(supabase.from('leave_types').select('id, name, code, category, requires_attachment').eq('is_active', true).order('name')),
+      query<LeaveType[]>(supabase.from('leave_types').select('id, name, code, category, requires_attachment, manager_only').eq('is_active', true).order('name'))
+        .then((ts) => ts.filter((t) => !t.manager_only)),   // Unpaid Leave is recorded by a manager, never requested
       query<LeaveBalance[]>(supabase.from('leave_balances').select('*').eq('learner_id', profile!.id)),
       query<Req[]>(supabase.from('leave_requests').select('id, starts_on, ends_on, working_days, status, reason, decision_note, leave_types(name)').eq('learner_id', profile!.id).order('starts_on', { ascending: false })),
     ]);
@@ -43,6 +44,7 @@ export default function LearnerLeave() {
           <div key={b.leave_type_id} className="card"><h3>{b.name}</h3>
             <div style={{ fontSize: 28, fontWeight: 700 }}>{b.remaining_days}<span className="muted"> / {b.entitled_days} days {b.accrual_days_worked ? 'earned' : 'this year'}</span></div>
             <div className="muted">Taken {b.taken_days} · Pending {b.pending_days}</div>
+            <AbsenceInfo b={b} />
             {b.accrual_days_worked != null && <AccrualInfo b={b} />}</div>))}
       </div>
       {extended.length > 0 && (<><h2>Extended leave</h2><div className="grid3">
@@ -85,6 +87,18 @@ function AccrualInfo({ b }: { b: LeaveBalance }) {
     <div className="muted" style={{ marginTop: 6 }}>
       1 day per {per} days worked · {b.days_worked} worked · next day after {toNext} more
       {b.expires_on && <div style={b.expired ? { color: 'var(--danger, #b42318)' } : undefined}>{b.expired ? `Expired on ${b.expires_on}` : `Use by ${b.expires_on} (6 months after your cohort ends)`}</div>}
+    </div>
+  );
+}
+
+/** Absent without a valid reason: each day is 1 automatic unpaid leave day, taken off this balance (Annual Leave). */
+function AbsenceInfo({ b }: { b: LeaveBalance }) {
+  if (!b.absent_days) return null;
+  return (
+    <div style={{ marginTop: 6, color: '#b42318' }}>
+      Absent without a valid reason: {b.absent_days} day(s), counted as unpaid leave and taken off this balance.
+      {b.unpaid_owed_days > 0 && <div><b>{b.unpaid_owed_days} unpaid day(s) still owed</b>: they come off the next days you earn.</div>}
+      <div className="muted">Approved leave for that day, or a corrected attendance mark, gives the day back.</div>
     </div>
   );
 }

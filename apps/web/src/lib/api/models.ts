@@ -18,6 +18,7 @@ export type LeaveBalance = {
   leave_type_id: string; name: string; category: 'ordinary' | 'extended';
   annual_days: number; taken_days: number; pending_days: number; remaining_days: number;
   accrual_days_worked: number | null; days_worked: number; entitled_days: number; expires_on: string | null; expired: boolean;
+  absent_days: number; unpaid_owed_days: number;
 };
 export type NewSession = {
   cohort_id: string; location_id: string; title: string; activity_type: ActivityType;

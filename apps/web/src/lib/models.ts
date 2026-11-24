@@ -45,6 +45,10 @@ export type LeaveBalance = {
   accrual_days_worked: number | null; days_worked: number; entitled_days: number;
   /** built-up leave only: leftover days expire on this date (6 months after the cohort ends) */
   expires_on: string | null; expired: boolean;
+  /** days absent without a valid reason (automatic unpaid leave), taken off this type (Annual Leave only, else 0) */
+  absent_days: number;
+  /** absences the balance could not cover: they come off the next days earned (remaining never shows below 0) */
+  unpaid_owed_days: number;
 };
 export type Cohort = { id: string; name: string; starts_on: string | null; ends_on: string | null };
 export type LocationRow = {

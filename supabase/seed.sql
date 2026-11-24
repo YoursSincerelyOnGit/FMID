@@ -15,6 +15,9 @@ insert into public.leave_types (name, code, category, annual_days, accrual_days_
   ('Sick Leave',            'SL', 'ordinary', 10,   26, true,  true),
   ('Family Responsibility', 'FR', 'ordinary',  3, null, true,  false),
   ('Maternity Leave',       'ML', 'extended',  0, null, false, true);
+-- Unpaid Leave is created by migration 20261124110000 before Annual Leave exists here: link it now
+update public.leave_types set only_after_type_id = (select id from public.leave_types where code = 'AL' limit 1)
+ where name = 'Unpaid Leave' and only_after_type_id is null;
 
 insert into public.public_holidays (holiday_on, name) values
   ('2026-12-16', 'Day of Reconciliation'), ('2026-12-25', 'Christmas Day'), ('2026-12-26', 'Day of Goodwill'),
