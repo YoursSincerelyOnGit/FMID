@@ -1,4 +1,4 @@
-import { useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAction, useLoad } from '../../lib/useLoad';
@@ -23,6 +23,8 @@ export default function LearnerLeave() {
   const act = useAction();
   const [typeId, setTypeId] = useState(''); const [start, setStart] = useState(''); const [end, setEnd] = useState('');
   const [reason, setReason] = useState(''); const [file, setFile] = useState<File | null>(null); const [half, setHalf] = useState(false);
+  /** Which pop-up the buttons on the top right have opened (null = none). */
+  const [view, setView] = useState<'request' | 'requests' | null>(null);
 
   if (loading && !data) return <Loading />;
   const type = data?.types.find((t) => t.id === typeId);
@@ -33,12 +35,46 @@ export default function LearnerLeave() {
   const submit = (e: SyntheticEvent) => { e.preventDefault(); act.run(async () => {
     const path = file ? await uploadFile('leave-documents', profile!.id, file) : null;
     await rpc('request_leave', { p_type: typeId, p_start: start, p_end: half ? start : end, p_reason: reason || null, p_attachment_path: path, p_half_day: half });
-    setTypeId(''); setStart(''); setEnd(''); setReason(''); setFile(null); setHalf(false); reload();
+    setTypeId(''); setStart(''); setEnd(''); setReason(''); setFile(null); setHalf(false); setView('requests'); reload();
   }, 'Leave request sent to your manager.'); };
 
   return (
-    <Page title="My Leave" sub="Working days only (weekends and public holidays are not counted). Annual and sick leave build up from the days you attend; balances update when a manager approves.">
+    <Page title="My Leave" actions={<>
+      <button className="btn hover-dark" onClick={() => setView('request')}>Request leave</button>
+      <button className="btn hover-dark" onClick={() => setView('requests')}>My requests{data?.reqs.some((r) => r.status === 'pending') ? ` (${data.reqs.filter((r) => r.status === 'pending').length} pending)` : ''}</button>
+    </>}>
+      {/* below the header (not in it) so the buttons stay on the top right */}
+      <p className="sub" style={{ marginTop: -8 }}>Working days only (weekends and public holidays are not counted). Annual and sick leave build up from the days you attend; balances update when a manager approves.</p>
       <ErrorBanner msg={error ?? act.error} /><OkBanner msg={act.ok} />
+      <LeavePopup title={view === 'request' ? 'Request leave' : 'My requests'} open={view != null} onClose={() => setView(null)}>
+        <ErrorBanner msg={act.error} /><OkBanner msg={act.ok} />
+        {view === 'request' && (
+        <form onSubmit={submit} className="stack">
+          <Field label="Leave type"><select required value={typeId} onChange={(e) => setTypeId(e.target.value)}>
+            <option value="">Select…</option>{data?.types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.category === 'extended' ? ' (extended)' : ''}</option>)}</select></Field>
+          {typeBal && type?.category === 'ordinary' && (
+            <div className="muted">Available: {Math.max(0, typeBal.remaining_days - typeBal.pending_days)} day(s){typeBal.expires_on ? `, to be taken by ${typeBal.expires_on}` : ''}</div>)}
+          <label className="row"><input type="checkbox" checked={half} onChange={(e) => setHalf(e.target.checked)} /> Half day: I come to work for part of the day (for example, I leave early)</label>
+          <div className="grid2">
+            <Field label={half ? 'Date' : 'From'}><input type="date" required max={typeBal?.expires_on ?? undefined} value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+            {!half && <Field label="To"><input type="date" required min={start} max={typeBal?.expires_on ?? undefined} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>}
+          </div>
+          {half && <div className="muted">Uses ½ day of leave. Check in as usual for the sessions you attend; the sessions you miss show as on leave.</div>}
+          <Field label="Reason (optional)"><textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          <Field label={`Supporting document ${type?.requires_attachment ? '(required)' : '(optional)'} — PDF/JPG/PNG, max 5 MB`}>
+            <input type="file" accept="application/pdf,image/jpeg,image/png" required={!!type?.requires_attachment} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
+          <button className="btn primary" disabled={act.busy}>{act.busy ? 'Sending…' : 'Send request'}</button>
+        </form>)}
+        {view === 'requests' && (<>
+        {!data?.reqs.length ? <Empty>No leave requests yet.</Empty> : (
+          <div className="tablewrap"><table>
+            <thead><tr><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th /></tr></thead>
+            <tbody>{data.reqs.map((r) => (
+              <tr key={r.id}><td>{r.leave_types?.name}</td><td>{r.half_day ? `${r.starts_on} (half day)` : `${r.starts_on} → ${r.ends_on}`}</td><td>{r.working_days}</td>
+                <td><StatusPill status={r.status} />{r.decision_note && <div className="muted">{r.decision_note}</div>}</td>
+                <td>{r.status === 'pending' && <button className="btn" onClick={() => act.run(async () => { await rpc('cancel_leave', { p_id: r.id }); reload(); })}>Cancel</button>}</td></tr>))}</tbody>
+          </table></div>)}</>)}
+      </LeavePopup>
       <div className="grid3">
         {ordinary.map((b) => (
           <div key={b.leave_type_id} className="card"><h3>{b.name}</h3>
@@ -49,35 +85,28 @@ export default function LearnerLeave() {
       </div>
       {extended.length > 0 && (<><h2>Extended leave</h2><div className="grid3">
         {extended.map((b) => <div key={b.leave_type_id} className="card"><h3>{b.name}</h3><div className="muted">Does not use your ordinary balance. Taken {b.taken_days} day(s) · Pending {b.pending_days}</div></div>)}</div></>)}
-
-      <h2>Request leave</h2>
-      <form onSubmit={submit} className="card stack" style={{ maxWidth: 520 }}>
-        <Field label="Leave type"><select required value={typeId} onChange={(e) => setTypeId(e.target.value)}>
-          <option value="">Select…</option>{data?.types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.category === 'extended' ? ' (extended)' : ''}</option>)}</select></Field>
-        {typeBal && type?.category === 'ordinary' && (
-          <div className="muted">Available: {Math.max(0, typeBal.remaining_days - typeBal.pending_days)} day(s){typeBal.expires_on ? `, to be taken by ${typeBal.expires_on}` : ''}</div>)}
-        <label className="row"><input type="checkbox" checked={half} onChange={(e) => setHalf(e.target.checked)} /> Half day: I come to work for part of the day (for example, I leave early)</label>
-        <div className="grid2">
-          <Field label={half ? 'Date' : 'From'}><input type="date" required max={typeBal?.expires_on ?? undefined} value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-          {!half && <Field label="To"><input type="date" required min={start} max={typeBal?.expires_on ?? undefined} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>}
-        </div>
-        {half && <div className="muted">Uses ½ day of leave. Check in as usual for the sessions you attend; the sessions you miss show as on leave.</div>}
-        <Field label="Reason (optional)"><textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-        <Field label={`Supporting document ${type?.requires_attachment ? '(required)' : '(optional)'} — PDF/JPG/PNG, max 5 MB`}>
-          <input type="file" accept="application/pdf,image/jpeg,image/png" required={!!type?.requires_attachment} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
-        <button className="btn primary" disabled={act.busy}>{act.busy ? 'Sending…' : 'Send request'}</button>
-      </form>
-
-      <h2>My requests</h2>
-      {!data?.reqs.length ? <Empty>No leave requests yet.</Empty> : (
-        <div className="tablewrap"><table>
-          <thead><tr><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th /></tr></thead>
-          <tbody>{data.reqs.map((r) => (
-            <tr key={r.id}><td>{r.leave_types?.name}</td><td>{r.half_day ? `${r.starts_on} (half day)` : `${r.starts_on} → ${r.ends_on}`}</td><td>{r.working_days}</td>
-              <td><StatusPill status={r.status} />{r.decision_note && <div className="muted">{r.decision_note}</div>}</td>
-              <td>{r.status === 'pending' && <button className="btn" onClick={() => act.run(async () => { await rpc('cancel_leave', { p_id: r.id }); reload(); })}>Cancel</button>}</td></tr>))}</tbody>
-        </table></div>)}
     </Page>
+  );
+}
+
+/** A pop-up window over the page (the browser's own <dialog>): closes with ✕, the Esc key, or a click outside it. */
+function LeavePopup({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog ref={ref} className="popup" aria-label={title} onClose={onClose}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="popup-body">
+        <div className="row between"><h2 style={{ margin: 0 }}>{title}</h2>
+          <button type="button" className="btn" aria-label="Close" onClick={onClose}>✕</button></div>
+        {open && children}
+      </div>
+    </dialog>
   );
 }
 

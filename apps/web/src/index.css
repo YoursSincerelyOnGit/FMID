@@ -82,3 +82,11 @@ button.block { width: 100%; }
 .watermark { position: relative; } .watermark.draft::after { content: 'DRAFT'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 120px; font-weight: 800; color: rgba(220,38,38,.10); transform: rotate(-20deg); pointer-events: none; }
 
 @media print { header.top, .envbar, .foot, .noprint { display: none !important; } body { background: #fff; } main { max-width: none; padding: 0; } .card, .tablewrap { border: none; box-shadow: none; } }
+
+/* Pop-up window (My Leave: Request leave / My requests) */
+.popup { border: none; padding: 0; border-radius: var(--radius); background: var(--surface); color: var(--ink);
+  width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 48px); box-shadow: 0 20px 50px rgba(15,23,42,.25); }
+.popup::backdrop { background: rgba(15,23,42,.45); }
+.popup-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+/* Plain button that turns dark (the primary colour) on hover or keyboard focus: My Leave's top-right buttons */
+button.btn.hover-dark:hover:not(:disabled), button.btn.hover-dark:focus-visible { background: var(--brand); color: #fff; border-color: var(--brand); }
