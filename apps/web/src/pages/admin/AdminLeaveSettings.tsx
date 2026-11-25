@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { useAction, useLoad } from '../../lib/useLoad';
 import { query, write } from '../../lib/api/rpc';
 import { ErrorBanner, Field, Loading, OkBanner, Page, Pill } from '../../components/ui';
+import { LeaveBalancesSection } from '../../components/LeaveBalancesSection';
 
 type LT = { id: string; name: string; code: string; category: 'ordinary' | 'extended'; annual_days: number; accrual_days_worked: number | null; counts_against_balance: boolean; requires_attachment: boolean; is_active: boolean;
   manager_only?: boolean; only_after_type_id?: string | null };
@@ -56,6 +57,7 @@ export default function AdminLeaveSettings() {
         <input required placeholder="Name" value={h.name} onChange={(e) => setH({ ...h, name: e.target.value })} style={{ maxWidth: 260 }} /><button className="btn primary" disabled={act.busy}>Add holiday</button></form>
       <div className="tablewrap"><table><tbody>{data?.hols.map((x) => <tr key={x.holiday_on}><td>{x.holiday_on}</td><td>{x.name}</td>
         <td><button className="btn danger" onClick={() => act.run(async () => { await write(supabase.from('public_holidays').delete().eq('holiday_on', x.holiday_on)); reload(); })}>Remove</button></td></tr>)}</tbody></table></div>
+      <LeaveBalancesSection />
     </Page>
   );
 }

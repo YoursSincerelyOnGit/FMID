@@ -7,7 +7,7 @@ import type { LeaveBalance } from '../../lib/models';
 import { Empty, ErrorBanner, Field, Loading, OkBanner, Page, StatusPill } from '../../components/ui';
 
 type LeaveType = { id: string; name: string; code: string; category: 'ordinary' | 'extended'; requires_attachment: boolean; manager_only?: boolean };
-type Req = { id: string; starts_on: string; ends_on: string; working_days: number; status: string; reason: string | null; decision_note: string | null; leave_types: { name: string } | null };
+type Req = { id: string; starts_on: string; ends_on: string; working_days: number; half_day: boolean; status: string; reason: string | null; decision_note: string | null; leave_types: { name: string } | null };
 
 export default function LearnerLeave() {
   const { profile } = useAuth();
@@ -16,13 +16,13 @@ export default function LearnerLeave() {
       query<LeaveType[]>(supabase.from('leave_types').select('id, name, code, category, requires_attachment, manager_only').eq('is_active', true).order('name'))
         .then((ts) => ts.filter((t) => !t.manager_only)),   // Unpaid Leave is recorded by a manager, never requested
       query<LeaveBalance[]>(supabase.from('leave_balances').select('*').eq('learner_id', profile!.id)),
-      query<Req[]>(supabase.from('leave_requests').select('id, starts_on, ends_on, working_days, status, reason, decision_note, leave_types(name)').eq('learner_id', profile!.id).order('starts_on', { ascending: false })),
+      query<Req[]>(supabase.from('leave_requests').select('id, starts_on, ends_on, working_days, half_day, status, reason, decision_note, leave_types(name)').eq('learner_id', profile!.id).order('starts_on', { ascending: false })),
     ]);
     return { types, balances, reqs };
   }, [profile?.id]);
   const act = useAction();
   const [typeId, setTypeId] = useState(''); const [start, setStart] = useState(''); const [end, setEnd] = useState('');
-  const [reason, setReason] = useState(''); const [file, setFile] = useState<File | null>(null);
+  const [reason, setReason] = useState(''); const [file, setFile] = useState<File | null>(null); const [half, setHalf] = useState(false);
 
   if (loading && !data) return <Loading />;
   const type = data?.types.find((t) => t.id === typeId);
@@ -32,8 +32,8 @@ export default function LearnerLeave() {
 
   const submit = (e: SyntheticEvent) => { e.preventDefault(); act.run(async () => {
     const path = file ? await uploadFile('leave-documents', profile!.id, file) : null;
-    await rpc('request_leave', { p_type: typeId, p_start: start, p_end: end, p_reason: reason || null, p_attachment_path: path });
-    setTypeId(''); setStart(''); setEnd(''); setReason(''); setFile(null); reload();
+    await rpc('request_leave', { p_type: typeId, p_start: start, p_end: half ? start : end, p_reason: reason || null, p_attachment_path: path, p_half_day: half });
+    setTypeId(''); setStart(''); setEnd(''); setReason(''); setFile(null); setHalf(false); reload();
   }, 'Leave request sent to your manager.'); };
 
   return (
@@ -56,10 +56,12 @@ export default function LearnerLeave() {
           <option value="">Select…</option>{data?.types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.category === 'extended' ? ' (extended)' : ''}</option>)}</select></Field>
         {typeBal && type?.category === 'ordinary' && (
           <div className="muted">Available: {Math.max(0, typeBal.remaining_days - typeBal.pending_days)} day(s){typeBal.expires_on ? `, to be taken by ${typeBal.expires_on}` : ''}</div>)}
+        <label className="row"><input type="checkbox" checked={half} onChange={(e) => setHalf(e.target.checked)} /> Half day: I come to work for part of the day (for example, I leave early)</label>
         <div className="grid2">
-          <Field label="From"><input type="date" required max={typeBal?.expires_on ?? undefined} value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-          <Field label="To"><input type="date" required min={start} max={typeBal?.expires_on ?? undefined} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+          <Field label={half ? 'Date' : 'From'}><input type="date" required max={typeBal?.expires_on ?? undefined} value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+          {!half && <Field label="To"><input type="date" required min={start} max={typeBal?.expires_on ?? undefined} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>}
         </div>
+        {half && <div className="muted">Uses ½ day of leave. Check in as usual for the sessions you attend; the sessions you miss show as on leave.</div>}
         <Field label="Reason (optional)"><textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         <Field label={`Supporting document ${type?.requires_attachment ? '(required)' : '(optional)'} — PDF/JPG/PNG, max 5 MB`}>
           <input type="file" accept="application/pdf,image/jpeg,image/png" required={!!type?.requires_attachment} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
@@ -71,7 +73,7 @@ export default function LearnerLeave() {
         <div className="tablewrap"><table>
           <thead><tr><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th /></tr></thead>
           <tbody>{data.reqs.map((r) => (
-            <tr key={r.id}><td>{r.leave_types?.name}</td><td>{r.starts_on} → {r.ends_on}</td><td>{r.working_days}</td>
+            <tr key={r.id}><td>{r.leave_types?.name}</td><td>{r.half_day ? `${r.starts_on} (half day)` : `${r.starts_on} → ${r.ends_on}`}</td><td>{r.working_days}</td>
               <td><StatusPill status={r.status} />{r.decision_note && <div className="muted">{r.decision_note}</div>}</td>
               <td>{r.status === 'pending' && <button className="btn" onClick={() => act.run(async () => { await rpc('cancel_leave', { p_id: r.id }); reload(); })}>Cancel</button>}</td></tr>))}</tbody>
         </table></div>)}

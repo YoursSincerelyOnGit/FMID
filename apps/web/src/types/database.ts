@@ -236,13 +236,13 @@ isOneToOne: false
                   ]
                 },"leave_requests": {
                   Row: {
-                    "attachment_path": string | null,"created_at": string,"decided_at": string | null,"decided_by": string | null,"decision_note": string | null,"ends_on": string,"id": string,"learner_id": string,"leave_type_id": string,"reason": string | null,"starts_on": string,"status": string,"working_days": number
+                    "attachment_path": string | null,"created_at": string,"decided_at": string | null,"decided_by": string | null,"decision_note": string | null,"ends_on": string,"half_day": boolean,"id": string,"learner_id": string,"leave_type_id": string,"reason": string | null,"starts_on": string,"status": string,"working_days": number
                   }
                   Insert: {
-                    "attachment_path"?: string | null,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_note"?: string | null,"ends_on": string,"id"?: string,"learner_id": string,"leave_type_id": string,"reason"?: string | null,"starts_on": string,"status"?: string,"working_days": number
+                    "attachment_path"?: string | null,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_note"?: string | null,"ends_on": string,"half_day"?: boolean,"id"?: string,"learner_id": string,"leave_type_id": string,"reason"?: string | null,"starts_on": string,"status"?: string,"working_days": number
                   }
                   Update: {
-                    "attachment_path"?: string | null,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_note"?: string | null,"ends_on"?: string,"id"?: string,"learner_id"?: string,"leave_type_id"?: string,"reason"?: string | null,"starts_on"?: string,"status"?: string,"working_days"?: number
+                    "attachment_path"?: string | null,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_note"?: string | null,"ends_on"?: string,"half_day"?: boolean,"id"?: string,"learner_id"?: string,"leave_type_id"?: string,"reason"?: string | null,"starts_on"?: string,"status"?: string,"working_days"?: number
                   }
                   Relationships: [
                     {
@@ -595,7 +595,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "request_leave":
-{ Args: { "p_attachment_path"?: string,"p_end": string,"p_reason": string,"p_start": string,"p_type": string }; Returns: {
+{ Args: { "p_attachment_path"?: string,"p_end": string,"p_half_day"?: boolean,"p_reason": string,"p_start": string,"p_type": string }; Returns: {
               "attachment_path": string | null,
 "created_at": string,
 "decided_at": string | null,
