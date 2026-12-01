@@ -90,8 +90,7 @@ export function BulkLearnerUpload({ cohorts, onDone }: { cohorts: Cohort[]; onDo
       {fileError && <div className="banner err" role="alert">{fileError}</div>}
 
       {rows.length > 0 && !results && (<>
-        <div className="row"><Pill bg="#dcfce7" color="#166534">{valid.length} ready</Pill>{rows.length - valid.length > 0 && <Pill bg="#fee2e2" color="#991b1b">{rows.length - valid.length} with problems (will be skipped)</Pill>}</div>
-        <div className="tablewrap" style={{ maxHeight: 280, overflowY: 'auto' }}><table>
+              <div className="row"><Pill tone="ok">{valid.length} ready</Pill>{rows.length - valid.length > 0 && <Pill tone="bad">{rows.length - valid.length} with problems (will be skipped)</Pill>}</div>        <div className="tablewrap" style={{ maxHeight: 280, overflowY: 'auto' }}><table>
           <thead><tr><th>Line</th><th>Name</th><th>Email</th><th>Cohort</th><th /></tr></thead>
           <tbody>{rows.slice(0, 200).map((r) => (
             <tr key={r.line} style={r.error ? { background: '#fef2f2' } : undefined}>
@@ -103,8 +102,7 @@ export function BulkLearnerUpload({ cohorts, onDone }: { cohorts: Cohort[]; onDo
       </>)}
 
       {results && (<>
-        <div className="row"><Pill bg="#dcfce7" color="#166534">{count('created')} created</Pill><Pill bg="#fef3c7" color="#92400e">{count('skipped')} skipped</Pill>{count('failed') > 0 && <Pill bg="#fee2e2" color="#991b1b">{count('failed')} failed</Pill>}</div>
-        <div className="tablewrap" style={{ maxHeight: 260, overflowY: 'auto' }}><table><thead><tr><th>Email</th><th>Result</th></tr></thead>
+              <div className="row"><Pill tone="ok">{count('created')} created</Pill><Pill tone="warn">{count('skipped')} skipped</Pill>{count('failed') > 0 && <Pill tone="bad">{count('failed')} failed</Pill>}</div>        <div className="tablewrap" style={{ maxHeight: 260, overflowY: 'auto' }}><table><thead><tr><th>Email</th><th>Result</th></tr></thead>
           <tbody>{results.filter((r) => r.status !== 'created').map((r) => <tr key={r.email}><td>{r.email}</td><td>{r.status}: {r.message}</td></tr>)}
             {results.every((r) => r.status === 'created') && <tr><td colSpan={2}>All learners were created.</td></tr>}</tbody></table></div>
         <div className="row">
