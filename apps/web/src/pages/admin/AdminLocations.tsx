@@ -14,7 +14,7 @@ const blank = { id: '', name: '', address: '', location_type: 'training_venue', 
 /**
  * Who can do what (enforced by RLS, the buttons below only mirror it):
  *   admin / manager : add, edit, delete any location
- *   facilitator     : add; edit only locations they created; radius capped at 500 m; cannot delete
+ *   facilitator     : add; edit and delete only locations they created; radius capped at 500 m
  */
 export default function AdminLocations() {
   const { profile } = useAuth();
@@ -25,6 +25,7 @@ export default function AdminLocations() {
   const [f, setF] = useState(blank);
   const [pos, setPos] = useState<[number, number]>([-28.7282, 24.7499]); // Kimberley; click the map or "Use my location"
   const canEdit = (l: LocationRow) => canManageAll || l.created_by === profile?.id;
+  const canDelete = canEdit;   // same rule: staff manage everything, a facilitator manages what they added (policy locations_delete)
   const edit = (l: LocationRow) => { setF({ id: l.id, name: l.name, address: l.address ?? '', location_type: l.location_type, radius_meters: l.radius_meters, is_active: l.is_active }); setPos([l.latitude, l.longitude]); };
 
   const save = (e: SyntheticEvent) => { e.preventDefault(); act.run(async () => {
@@ -39,7 +40,7 @@ export default function AdminLocations() {
   };
 
   return (
-    <Page title="Locations" sub={canManageAll ? 'Training venues, exam centres and host employers. The radius is the geofence used for check-in.' : 'Add a venue or exam centre you need. The radius is the geofence used for check-in (max 500 m for facilitators). You can edit the locations you added.'}>
+    <Page title="Locations" sub={canManageAll ? 'Training venues, exam centres and host employers. The radius is the geofence used for check-in.' : 'Add a venue or exam centre you need. The radius is the geofence used for check-in (max 500 m for facilitators). You can edit or delete the locations you added.'}>
       <ErrorBanner msg={error ?? act.error} /><OkBanner msg={act.ok} />
       <div className="grid2">
         <div>
@@ -57,11 +58,11 @@ export default function AdminLocations() {
           </form>
           {loading && !data ? <Loading /> : data?.map((l) => (
             <div key={l.id} className="card row between">
-              <div><strong>{l.name}</strong> {!l.is_active && <Pill>inactive</Pill>} {l.created_by === profile?.id && <Pill bg="#e0e7ff" color="#3730a3">added by you</Pill>}
+              <div><strong>{l.name}</strong> {!l.is_active && <Pill>inactive</Pill>} {l.created_by === profile?.id && <Pill tone="info">added by you</Pill>}
                 <div className="muted">{l.location_type.replace('_', ' ')} · {l.radius_meters} m</div></div>
               <div className="row">
                 {canEdit(l) && <button className="btn" onClick={() => edit(l)}>Edit</button>}
-                {canManageAll && <button className="btn danger" disabled={act.busy} onClick={() => remove(l)}>Delete</button>}
+                {canDelete(l) && <button className="btn danger" disabled={act.busy} onClick={() => remove(l)}>Delete</button>}
               </div>
             </div>))}
         </div>

@@ -2,12 +2,14 @@ export type ActivityType = 'microsoft' | 'km' | 'pm' | 'wil' | 'other';
 export type VerificationMethod = 'geofence' | 'placement_site' | 'evidence' | 'manual';
 export type AttendanceStatus = 'present' | 'late' | 'absent' | 'on_leave';
 
+// Activity categories use the brand's Vision palette (Starlight / Nova / Aurora, dark step) and Indigo Dye, with white text.
+// Never use the Bold (red) palette here, and never mix Vision and Bold in one chart.
 export const ACTIVITY: Record<ActivityType, { label: string; short: string; color: string; bg: string }> = {
-  microsoft: { label: 'Microsoft Training', short: 'MS', color: '#1d4ed8', bg: '#dbeafe' },
-  km: { label: 'Knowledge Module (KM)', short: 'KM', color: '#6d28d9', bg: '#ede9fe' },
-  pm: { label: 'Practical Module (PM)', short: 'PM', color: '#047857', bg: '#d1fae5' },
-  wil: { label: 'Work Integrated Learning (WIL)', short: 'WIL', color: '#b45309', bg: '#fef3c7' },
-  other: { label: 'Other', short: 'OT', color: '#475569', bg: '#e2e8f0' },
+  microsoft: { label: 'Microsoft Training', short: 'MS', color: '#FFFFFF', bg: '#336697' },
+  km: { label: 'Knowledge Module (KM)', short: 'KM', color: '#FFFFFF', bg: '#1C8094' },
+  pm: { label: 'Practical Module (PM)', short: 'PM', color: '#FFFFFF', bg: '#1D6960' },
+  wil: { label: 'Work Integrated Learning (WIL)', short: 'WIL', color: '#FFFFFF', bg: '#171C8F' },
+  other: { label: 'Other', short: 'OT', color: '#FFFFFF', bg: '#727578' },
 };
 export const METHOD_LABEL: Record<string, string> = {
   geofence: 'GPS (venue)', placement_site: 'GPS (host site)', evidence: 'Evidence', manual: 'Manual', system: 'System',
@@ -26,7 +28,7 @@ export type SessionRow = {
 export type AttendanceRow = {
   id: string; session_id: string; learner_id: string; status: AttendanceStatus; marked_at: string;
   source: 'rpc' | 'staff' | 'system'; verification_method_used: string | null;
-  distance_meters: number | null; evidence_path: string | null; note: string | null;
+  distance_meters: number | null; evidence_path: string | null; evidence_paths: string[] | null; note: string | null;
   facilitator_verified_at: string | null; locked_at: string | null;
 };
 export type RegisterRow = {
@@ -43,6 +45,11 @@ export type LeaveBalance = {
   category: 'ordinary' | 'extended'; annual_days: number; taken_days: number; pending_days: number; remaining_days: number;
 };
 export type Cohort = { id: string; name: string; starts_on: string | null; ends_on: string | null };
+/** What the learner hero shows. All of it is written by the admin on the Cohorts page. */
+export type CoursePage = {
+  name: string; course_title: string | null; welcome_text: string | null; description: string | null;
+  objectives: string[]; cover_path: string | null;
+};
 export type LocationRow = {
   id: string; name: string; address: string | null; latitude: number; longitude: number;
   radius_meters: number; location_type: string; is_active: boolean; created_by: string | null;

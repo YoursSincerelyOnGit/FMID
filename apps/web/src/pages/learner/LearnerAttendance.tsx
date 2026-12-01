@@ -5,7 +5,7 @@ import { useLoad } from '../../lib/useLoad';
 import { query } from '../../lib/api/rpc';
 import { addDays, dateOf, fmtDateTime, monthRange, saStart, saToday } from '../../lib/time';
 import { METHOD_LABEL, STATUS_LABEL, type AttendanceRow, type SessionRow } from '../../lib/models';
-import { ActivityBadge, Empty, ErrorBanner, Field, Loading, Page, StatusPill } from '../../components/ui';
+import { ActivityBadge, Empty, ErrorBanner, Field, Loading, Page, Pill, StatusPill } from '../../components/ui';
 
 type Row = AttendanceRow & { sessions: SessionRow };
 
@@ -37,7 +37,7 @@ export default function LearnerAttendance() {
               <td>{r.sessions.title}<br /><ActivityBadge type={r.sessions.activity_type} /></td>
               <td><StatusPill status={r.status} label={STATUS_LABEL[r.status]} /></td>
               <td>{METHOD_LABEL[r.verification_method_used ?? 'system']}<div className="muted">{fmtDateTime(r.marked_at)}</div></td>
-              <td>{r.locked_at ? '🔒 Signed off' : r.facilitator_verified_at ? '✓ Verified' : 'Pending'}</td>
+              <td>{r.locked_at ? <Pill tone="locked" icon="lock">Signed off</Pill> : r.facilitator_verified_at ? <Pill tone="ok" icon="check">Verified</Pill> : <Pill tone="info">Pending</Pill>}</td>
             </tr>))}</tbody>
         </table></div></>)}
     </Page>

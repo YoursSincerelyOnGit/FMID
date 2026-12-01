@@ -36,7 +36,7 @@ const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
 /** CSV that opens cleanly in Excel. A DRAFT banner row is added unless the period is signed off. */
 export function registerCsv(reg: Register, meta: { cohort: string; from: string; to: string; signed: boolean }): string {
   const lines: string[] = [];
-  lines.push([esc('FMID attendance register'), esc(meta.cohort), esc(`${meta.from} to ${meta.to}`), esc(meta.signed ? 'SIGNED OFF' : 'DRAFT - NOT SIGNED OFF')].join(','));
+  lines.push([esc('Forvis Mazars attendance register'), esc(meta.cohort), esc(`${meta.from} to ${meta.to}`), esc(meta.signed ? 'SIGNED OFF' : 'DRAFT - NOT SIGNED OFF')].join(','));
   lines.push([esc('Learner'), ...reg.dates.map((d) => esc(`${d} (${reg.dateActivity[d]})`)), esc('Present'), esc('Absent'), esc('Leave')].join(','));
   for (const l of reg.learners) {
     lines.push([esc(l.name), ...reg.dates.map((d) => esc((l.cells[d] ?? []).map((c) => c.code + (c.flagged ? '*' : '')).join('/'))), l.present, l.absent, l.leave].join(','));
@@ -44,8 +44,9 @@ export function registerCsv(reg: Register, meta: { cohort: string; from: string;
   lines.push(esc('Codes: P present, LT late, A absent, L leave, ML maternity/extended leave, * = verified by evidence/manual (not GPS)'));
   return '\uFEFF' + lines.join('\r\n');
 }
-export function downloadText(filename: string, text: string, mime = 'text/csv;charset=utf-8') {
-  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+export function downloadBlob(filename: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+export const downloadText = (filename: string, text: string, mime = 'text/csv;charset=utf-8') => downloadBlob(filename, new Blob([text], { type: mime }));

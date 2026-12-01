@@ -200,3 +200,7 @@ enabled = true
 
 [functions.invite-user]
 verify_jwt = true
+
+# Called by a Database Webhook (not by a signed-in user), so it authenticates with its own shared secret header instead.
+[functions.notify-issue]
+verify_jwt = false

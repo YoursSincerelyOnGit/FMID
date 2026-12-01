@@ -41,7 +41,16 @@ docs/                    ENVIRONMENTS.md, GUIDE_ADDENDUM.md  (+ FMID_SYSTEM_GUID
 7. **Polish:** new design system, brand header, footer, sign-in page; dead files removed.
 Full detail and file-by-file map: `docs/GUIDE_ADDENDUM.md`.
 
+## What changed in the 2026-11-19 update
+1. **Facilitators can add and remove their own locations.**
+2. **Off-site claim:** a learner outside the venue (or with failing GPS) can mark themselves present with a reason and optional files/photos; the facilitator approves it.
+3. **Facilitators can edit a session** (e.g. change the location) until it starts. Sessions close themselves at their end time.
+4. **Approve buttons only appear when something needs approving.** Check-ins at the venue need no approval.
+5. **Sign-off locks only past days** (up to today), so upcoming sessions can still be scheduled.
+6. **Excel (.xlsx) export** and **email to managers for new issues** (Edge Function `notify-issue`).
+Details and setup: `docs/GUIDE_ADDENDUM.md` sections 10 to 12. New migration: `20261119100000_facilitator_controls.sql`.
+
 ## Not done / next
 - The new migration, Edge Function and production build tree-shaking were not run where this update was authored (type-check and CSV parser were). Follow the verification list at the end of `docs/GUIDE_ADDENDUM.md`.
-- Excel export (CSV + print/PDF today), emailing managers about new issues, QR check-in, host-supervisor sign-off.
+- QR / rotating-code check-in, host-supervisor sign-off (both optional in the plan).
 - Open decisions: late cut-off (15 min placeholder), leave entitlements/accrual, who approves leave, the DEDAT template, POPIA retention period.

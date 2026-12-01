@@ -1,21 +1,25 @@
-import { useState, type SyntheticEvent } from 'react';
+import { useState, type CSSProperties, type SyntheticEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAction, useLoad } from '../../lib/useLoad';
+import { useAutoRefresh, useNow } from '../../lib/useNow';
 import { query, rpc, write } from '../../lib/api/rpc';
-import { addDays, dateOf, fmtDay, saStart, saToday, sessionWindow } from '../../lib/time';
-import { ACTIVITY, type ActivityType, type SessionRow } from '../../lib/models';
+import { addDays, dateOf, fmtDay, saStart, saToday, saTs, sessionPhase, sessionWindow, timeOf } from '../../lib/time';
+import { ACTIVITY, METHOD_LABEL, type ActivityType, type SessionRow, type VerificationMethod } from '../../lib/models';
+import { Icon } from '../../components/Icon';
 import { ActivityBadge, Empty, ErrorBanner, Field, Loading, OkBanner, Page, Pill } from '../../components/ui';
 
 type Att = { session_id: string; status: string; facilitator_verified_at: string | null };
 type Opt = { id: string; name: string };
 type Result = { sessions_done: number; sessions_skipped: number; records_verified: number };
+type EditForm = { title: string; location: string; activity: ActivityType; method: VerificationMethod; date: string; start: string; end: string };
 
 export default function FacilitatorToday() {
   const { profile } = useAuth();
   const today = saToday();
   const { data, error, loading, reload } = useLoad(async () => {
+    await rpc('sweep_sessions').catch(() => undefined);   // closes finished sessions and records absentees (safety net for the cron job)
     const [sessions, links, locations] = await Promise.all([
       query<SessionRow[]>(supabase.from('sessions').select('*, cohorts(name), locations(name)')
         .gte('starts_at', saStart(addDays(today, -7))).lt('starts_at', saStart(addDays(today, 15))).order('starts_at')),
@@ -32,22 +36,27 @@ export default function FacilitatorToday() {
     return { sessions, cohorts, locations, att, learners };
   }, [profile?.id]);
   const act = useAction();
+  const now = useNow();
+  useAutoRefresh(reload);
   const [live, setLive] = useState({ cohort: '', location: '', title: '', activity: 'other' as ActivityType, minutes: '' as number | '' });
+  const [editing, setEditing] = useState<string | null>(null);
+  const [ef, setEf] = useState<EditForm | null>(null);
 
   if (loading && !data) return <Loading />;
   const sessions = data?.sessions ?? [];
-  const hasEnded = (s: SessionRow) => new Date(s.ends_at) <= new Date() || (!!s.closed_at && !s.is_active);
+  const phaseOf = (s: SessionRow) => sessionPhase(s, now);
   const stat = (s: SessionRow) => {
     const rows = (data?.att ?? []).filter((a) => a.session_id === s.id);
     const here = rows.filter((a) => a.status === 'present' || a.status === 'late').length;
     const expected = (data?.learners ?? []).filter((l) => l.cohort_id === s.cohort_id).length;
-    // only learner-submitted evidence is "pending"; GPS, system and facilitator-made rows are verified automatically
+    // only learner claims from outside the venue (uploaded evidence) are "pending"; GPS, system and facilitator-made rows are verified automatically
     return { here, expected, hasRows: rows.length > 0, pending: rows.filter((a) => !a.facilitator_verified_at).length };
   };
   const todays = sessions.filter((s) => dateOf(s.starts_at) === today);
   const others = sessions.filter((s) => dateOf(s.starts_at) !== today);
-  const pendingTotal = sessions.reduce((n, s) => n + stat(s).pending, 0);
-  const endedIds = sessions.filter(hasEnded).map((s) => s.id);
+  // The "Approve all" button exists ONLY when a finished session really has something waiting for approval.
+  const endedWithPending = sessions.filter((s) => phaseOf(s) === 'ended' && stat(s).pending > 0);
+  const pendingFinished = endedWithPending.reduce((n, s) => n + stat(s).pending, 0);
 
   const startLive = (e: SyntheticEvent) => { e.preventDefault(); act.run(async () => {
     await rpc('start_live_session', { p_cohort: live.cohort, p_location: live.location, p_title: live.title, p_activity: live.activity, p_minutes: live.minutes === '' ? null : live.minutes });
@@ -55,34 +64,75 @@ export default function FacilitatorToday() {
   }); };
   const remove = (s: SessionRow) => { if (!window.confirm(`Delete "${s.title}"?`)) return; act.run(async () => { await write(supabase.from('sessions').delete().eq('id', s.id)); reload(); }); };
   const approveAll = () => act.run(async () => {
-    const r = await rpc<Result>('verify_sessions', { p_session_ids: endedIds });
+    const r = await rpc<Result>('verify_sessions', { p_session_ids: endedWithPending.map((s) => s.id) });
     act.setOk(`${r.records_verified} record(s) approved across ${r.sessions_done} finished session(s)${r.sessions_skipped ? ` (${r.sessions_skipped} skipped: still running or already signed off)` : ''}.`);
     reload();
   });
 
-  const Card = (s: SessionRow) => { const st = stat(s); return (
-    <div key={s.id} className="card row between">
-      <div>
-        <h3>{s.title} {s.is_live && <Pill bg="#fef08a" color="#854d0e">Live</Pill>} {s.is_active ? <Pill bg="#dcfce7" color="#166534">Check-in open</Pill> : s.closed_at ? <Pill>Closed</Pill> : <Pill>Scheduled</Pill>}</h3>
-        <ActivityBadge type={s.activity_type} />
-        <p className="muted" style={{ margin: '6px 0 0' }}>{s.cohorts?.name} · {s.locations?.name}<br />{fmtDay(dateOf(s.starts_at))} {sessionWindow(s)}</p>
-      </div>
-      <div style={{ textAlign: 'right' }}>
-        <div style={{ fontSize: 22, fontWeight: 700 }}>{st.here}<span className="muted"> / {st.expected} here</span></div>
-        {st.pending > 0 && <Pill bg="#fef3c7" color="#92400e">⚠ {st.pending} to review</Pill>}
-        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
-          <Link to={`/sessions/${s.id}`}><button className="btn primary">Open roster</button></Link>
-          {!st.hasRows && <button className="btn danger" onClick={() => remove(s)}>Delete</button>}
+  // ---- edit a session (only before it starts; the database enforces the same rule) ----
+  const startEdit = (s: SessionRow) => {
+    act.setError(null); setEditing(s.id);
+    setEf({ title: s.title, location: s.location_id, activity: s.activity_type, method: s.verification_method, date: dateOf(s.starts_at), start: timeOf(s.starts_at), end: timeOf(s.ends_at) });
+  };
+  const saveEdit = (s: SessionRow) => { if (!ef) return; act.run(async () => {
+    if (!s.open_ended && ef.end <= ef.start) throw new Error('End time must be after the start time.');
+    if (saTs(ef.date, ef.start) <= new Date().toISOString()) throw new Error('The new start time must be in the future. A session that has started can no longer be moved.');
+    const patch: Record<string, unknown> = {
+      title: ef.title.trim() || ACTIVITY[ef.activity].label, activity_type: ef.activity, location_id: ef.location,
+      verification_method: ef.method, starts_at: saTs(ef.date, ef.start),
+      ...(s.open_ended ? {} : { ends_at: saTs(ef.date, ef.end) }),   // open-ended sessions keep their safety cap (set by the database)
+    };
+    const rows = await query<{ id: string }[]>(supabase.from('sessions').update(patch).eq('id', s.id).select('id'));
+    if (!rows.length) throw new Error('You can only edit sessions that you created.');
+    setEditing(null); setEf(null); reload();
+  }, 'Session updated.'); };
+  const setE = <K extends keyof EditForm>(k: K, v: EditForm[K]) => setEf((p) => (p ? { ...p, [k]: v } : p));
+
+  const Card = (s: SessionRow) => {
+    const st = stat(s); const phase = phaseOf(s);
+    const canEdit = s.facilitator_id === profile?.id && phase === 'scheduled' && !st.hasRows && new Date(s.starts_at).getTime() > now;
+    const locs = data?.locations.some((l) => l.id === s.location_id) ? data.locations : [...(data?.locations ?? []), { id: s.location_id, name: s.locations?.name ?? 'Current location' }];
+    return (
+      <div key={s.id} className="card session" style={{ '--bar': ACTIVITY[s.activity_type]?.bg } as CSSProperties}>
+        <div className="row between">
+          <div>
+            <h3>{s.title} {s.is_live && <Pill tone="live">Live</Pill>} {phase === 'open' ? <Pill tone="ok">Check-in open</Pill> : phase === 'ended' ? <Pill>Ended</Pill> : <Pill>Scheduled</Pill>}</h3>
+            <ActivityBadge type={s.activity_type} />
+            <div className="meta"><span><Icon name="folder" />{s.cohorts?.name}</span><span><Icon name="pin" />{s.locations?.name}</span><span><Icon name="calendar" />{fmtDay(dateOf(s.starts_at))}</span><span><Icon name="clock" />{sessionWindow(s)}</span></div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: 22, fontWeight: 700 }}>{st.here}<span className="muted"> / {st.expected} here</span></div>
+            {st.pending > 0 && <Pill tone="warn" icon="alert">{st.pending} to review</Pill>}
+            <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
+              {canEdit && editing !== s.id && <button className="btn" onClick={() => startEdit(s)}>Edit</button>}
+              <Link to={`/sessions/${s.id}`}><button className="btn primary">Open roster</button></Link>
+              {!st.hasRows && <button className="btn danger" onClick={() => remove(s)}>Delete</button>}
+            </div>
+          </div>
         </div>
-      </div>
-    </div>); };
+        {editing === s.id && ef && (
+          <div className="stack" style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+            <strong>Edit session</strong>
+            <div className="grid3">
+              <Field label="Title"><input value={ef.title} onChange={(e) => setE('title', e.target.value)} /></Field>
+              <Field label="Location"><select value={ef.location} onChange={(e) => setE('location', e.target.value)}>{locs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>
+              <Field label="Activity type"><select value={ef.activity} onChange={(e) => setE('activity', e.target.value as ActivityType)}>{(Object.keys(ACTIVITY) as ActivityType[]).map((k) => <option key={k} value={k}>{ACTIVITY[k].label}</option>)}</select></Field>
+              <Field label="How attendance is verified"><select value={ef.method} onChange={(e) => setE('method', e.target.value as VerificationMethod)}>
+                {(['geofence', 'placement_site', 'evidence', 'manual'] as const).map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}</select></Field>
+              <Field label="Date"><input type="date" min={today} value={ef.date} onChange={(e) => setE('date', e.target.value)} /></Field>
+              <Field label="Start time"><input type="time" value={ef.start} onChange={(e) => setE('start', e.target.value)} /></Field>
+              {!s.open_ended && <Field label="End time"><input type="time" value={ef.end} onChange={(e) => setE('end', e.target.value)} /></Field>}
+            </div>
+            <div className="row"><button className="btn primary" disabled={act.busy} onClick={() => saveEdit(s)}>Save changes</button><button className="btn" onClick={() => { setEditing(null); setEf(null); }}>Cancel</button></div>
+          </div>)}
+      </div>); };
 
   return (
-    <Page title="Today's Sessions" sub="Learners who check in with GPS are verified automatically. You only review learners who claim presence from outside the venue (uploaded evidence).">
+    <Page title="Today's Sessions" sub="Learners who check in at the venue are recorded automatically. You only review learners who ask to be marked present from somewhere else.">
       <ErrorBanner msg={error ?? act.error} /><OkBanner msg={act.ok} />
-      {endedIds.length > 0 && (
+      {pendingFinished > 0 && (
         <div className="card row between">
-          <span>{pendingTotal > 0 ? <><b>{pendingTotal}</b> record(s) waiting for your review across finished sessions.</> : 'Nothing waiting for review. You can still run this to record absentees for finished sessions.'}</span>
+          <span><b>{pendingFinished}</b> record(s) waiting for your approval across finished sessions.</span>
           <button className="btn good" disabled={act.busy} onClick={approveAll}>Approve all finished sessions</button>
         </div>)}
       {todays.length === 0 ? <Empty>No sessions today.</Empty> : todays.map(Card)}

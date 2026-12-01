@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { Icon } from './Icon';
 
 // Leaflet's default marker images do not resolve under Vite: point them at the CDN copies.
 delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
@@ -19,19 +20,19 @@ function LocateMe({ onPick }: { onPick: (p: Pos) => void }) {
   return (
     <button type="button" className="btn" disabled={busy} style={{ position: 'absolute', top: 10, right: 10, zIndex: 1000 }}
       onClick={() => { setBusy(true); navigator.geolocation.getCurrentPosition((p) => { onPick([p.coords.latitude, p.coords.longitude]); setBusy(false); }, () => { alert('Could not get your location.'); setBusy(false); }, { enableHighAccuracy: true }); }}>
-      {busy ? 'Locating…' : '📍 Use my location'}</button>
+      {busy ? 'Locating…' : <><Icon name="locate" /> Use my location</>}</button>
   );
 }
 
 /** Click the map (or "Use my location") to set the point; the circle shows the geofence radius. */
 export function LocationMap({ position, radius, onPick }: { position: Pos; radius: number; onPick: (p: Pos) => void }) {
   return (
-    <div style={{ height: 420, border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden', position: 'relative' }}>
+    <div style={{ height: 420, border: '1px solid var(--line)', borderRadius: 6, overflow: 'hidden', position: 'relative' }}>
       <MapContainer center={position} zoom={16} style={{ height: '100%', width: '100%' }}>
         <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="© OpenStreetMap contributors" />
         <ClickToSet onPick={onPick} /><Recenter pos={position} />
         <Marker position={position} />
-        <Circle center={position} radius={radius} pathOptions={{ color: '#0b1a3a', fillOpacity: 0.15 }} />
+        <Circle center={position} radius={radius} pathOptions={{ color: '#171C8F', fillOpacity: 0.15 }} />
         <LocateMe onPick={onPick} />
       </MapContainer>
     </div>

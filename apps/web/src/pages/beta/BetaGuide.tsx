@@ -13,7 +13,7 @@ export default function BetaGuide() {
   }, 'Thank you. Your feedback was recorded.'); };
   return (
     <Page title="Beta Guide" sub="Welcome. This is a test version loaded with demo data.">
-      <div className="card"><h3>What FMID does</h3>
+      <div className="card"><h3>What the Digital Register does</h3>
         <p>Learners check in with their phone (GPS), facilitators verify each session, managers sign off a whole period (which locks it), and the register can be downloaded for DEDAT. Leave and issues are handled in the same place.</p>
         <h3>What to look at</h3>
         <ul><li><b>Register</b> – the learners × days grid with codes P / A / L / ML and verification marks.</li>

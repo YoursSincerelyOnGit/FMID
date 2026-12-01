@@ -41,3 +41,15 @@ export function getPosition(): Promise<GeolocationPosition> {
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   });
 }
+
+/** Admin-only: upload a course hero photo to the public 'course-covers' bucket and return its storage path. */
+export async function uploadCover(cohortId: string, file: File): Promise<string> {
+  if (file.size > 3 * 1024 * 1024) throw new Error('The photo is too large (max 3 MB).');
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Use a JPG, PNG or WebP photo.');
+  const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const path = `${cohortId}/${Date.now()}-${safe}`;
+  const { error } = await supabase.storage.from('course-covers').upload(path, file, { contentType: file.type });
+  if (error) throw new Error('Could not upload the photo. Please try again.');
+  return path;
+}
+export const coverUrl = (path: string | null | undefined) => (path ? supabase.storage.from('course-covers').getPublicUrl(path).data.publicUrl : null);

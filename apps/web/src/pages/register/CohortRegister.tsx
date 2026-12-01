@@ -24,8 +24,8 @@ export default function CohortRegister() {
       </div>
       <ErrorBanner msg={error ?? cohorts.error} />
       {!cohort ? <Empty>Pick a cohort.</Empty> : loading && !data ? <Loading /> : data && (<>
-        <p>{data.signoff ? <Pill bg="#dcfce7" color="#166534">🔒 Signed off by {data.signoff.profiles?.full_name}</Pill> : <Pill bg="#fef3c7" color="#92400e">Not signed off</Pill>}
-          {data.reg.unverified > 0 && <> <Pill bg="#fef3c7" color="#92400e">{data.reg.unverified} record(s) not verified</Pill></>}</p>
+        <p>{data.signoff ? <Pill tone="locked" icon="lock">Signed off by {data.signoff.profiles?.full_name}</Pill> : <Pill tone="warn" icon="alert">Not signed off</Pill>}
+          {data.reg.unverified > 0 && <> <Pill tone="warn">{data.reg.unverified} record(s) not verified</Pill></>}</p>
         <RegisterGrid reg={data.reg} linkLearners={profile?.role !== 'facilitator'} />
       </>)}
     </Page>

@@ -4,7 +4,8 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAction, useLoad } from '../../lib/useLoad';
 import { openPrivateFile, query, rpc, uploadFile } from '../../lib/api/rpc';
-import { fmtDateTime, sessionWindow } from '../../lib/time';
+import { useNow } from '../../lib/useNow';
+import { fmtDateTime, sessionPhase, sessionWindow } from '../../lib/time';
 import { METHOD_LABEL, STATUS_LABEL, type AttendanceRow, type AttendanceStatus, type SessionRow } from '../../lib/models';
 import { ActivityBadge, ErrorBanner, Loading, OkBanner, Page, Pill, StatusPill } from '../../components/ui';
 
@@ -23,6 +24,7 @@ export default function SessionRoster() {
     return { session, learners, att: Object.fromEntries(att.map((a) => [a.learner_id, a])) as Record<string, AttendanceRow> };
   }, [id]);
   const act = useAction();
+  const now = useNow();
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState({ status: 'present' as AttendanceStatus, method: 'manual' as 'manual' | 'evidence', reason: '', file: null as File | null });
 
@@ -31,9 +33,18 @@ export default function SessionRoster() {
   const { session: s, learners, att } = data;
   const rows = Object.values(att);
   const locked = rows.some((a) => a.locked_at);
-  const ended = new Date(s.ends_at) <= new Date() || (!!s.closed_at && !s.is_active);
-  // only learner-submitted evidence needs review; GPS, system and facilitator-made rows are verified automatically
+  const phase = sessionPhase(s, now);
+  const ended = phase === 'ended';
+  // only learner claims from outside the venue (uploaded evidence) need review; GPS, system and facilitator-made rows are verified automatically
   const pending = rows.filter((a) => !a.facilitator_verified_at);
+  const filesOf = (a: AttendanceRow) => [...new Set([...(a.evidence_paths ?? []), ...(a.evidence_path ? [a.evidence_path] : [])])];
+  const approve = (a: AttendanceRow) => act.run(async () => { await rpc('approve_attendance', { p_attendance_id: a.id }); reload(); }, 'Approved.');
+  // after the session: verify_session also records absentees; while it runs we can only approve the pending rows one by one
+  const approveAll = () => act.run(async () => {
+    if (ended) await rpc<number>('verify_session', { p_session_id: s.id });
+    else await Promise.all(pending.map((a) => rpc('approve_attendance', { p_attendance_id: a.id })));
+    reload();
+  }, 'All pending records approved.');
   const manualEnd = s.is_live || s.open_ended;
 
   const mark = (learnerId: string) => act.run(async () => {
@@ -48,21 +59,20 @@ export default function SessionRoster() {
       <ErrorBanner msg={error ?? act.error} /><OkBanner msg={act.ok} />
       <div className="row" style={{ marginBottom: 12 }}>
         <ActivityBadge type={s.activity_type} /><Pill>{METHOD_LABEL[s.verification_method]}</Pill>
-        {s.is_active ? <Pill bg="#dcfce7" color="#166534">Check-in open</Pill> : <Pill>Check-in closed</Pill>}
-        {manualEnd && <Pill bg="#e0e7ff" color="#3730a3">Ends when you end it</Pill>}
-        {locked && <Pill bg="#fee2e2" color="#991b1b">🔒 Signed off</Pill>}
+        {phase === 'open' ? <Pill tone="ok">Check-in open</Pill> : phase === 'ended' ? <Pill>Session ended</Pill> : <Pill>Check-in closed</Pill>}
+        {manualEnd && <Pill tone="info">Ends when you end it</Pill>}
+        {locked && <Pill tone="locked" icon="lock">Signed off</Pill>}
       </div>
       {canEdit && !locked && (
         <div className="card row">
-          <button className={`btn ${s.is_active && manualEnd ? 'primary' : ''}`} disabled={act.busy} onClick={() => act.run(async () => { await rpc('set_session_window', { p_session_id: s.id, p_open: !s.is_active }); reload(); })}>
-            {s.is_active ? (manualEnd ? 'End session' : 'Close check-in') : 'Open check-in'}</button>
+          {(!ended || manualEnd) && (
+            <button className={`btn ${s.is_active && manualEnd ? 'primary' : ''}`} disabled={act.busy} onClick={() => act.run(async () => { await rpc('set_session_window', { p_session_id: s.id, p_open: !s.is_active }); reload(); })}>
+              {s.is_active ? (manualEnd ? 'End session' : 'Close check-in') : 'Open check-in'}</button>)}
+          {/* nothing pending = no approve button at all */}
           {pending.length > 0 && (
-            <button className="btn good" disabled={act.busy || !ended}
-              title={ended ? '' : 'Available once the session has ended'}
-              onClick={() => act.run(async () => { await rpc<number>('verify_session', { p_session_id: s.id }); reload(); }, 'All pending records approved.')}>
-              Approve all {pending.length} pending</button>)}
+            <button className="btn good" disabled={act.busy} onClick={approveAll}>Approve all {pending.length} pending</button>)}
           <span className="muted">
-            {pending.length > 0 ? `${pending.length} learner(s) claim presence with uploaded evidence and need your review.` : ended ? '✓ Nothing to review. GPS check-ins are verified automatically.' : 'GPS check-ins are verified automatically.'}
+            {pending.length > 0 ? `${pending.length} learner(s) asked to be marked present from another place. Check their reason and files, then approve or correct.` : 'Nothing to approve. Check-ins at the venue are recorded automatically.'}
           </span>
         </div>)}
       <div className="tablewrap"><table>
@@ -73,8 +83,8 @@ export default function SessionRoster() {
             <td>{a ? <StatusPill status={a.status} label={STATUS_LABEL[a.status]} /> : <span className="muted">Not marked</span>}</td>
             <td>{a ? (<>{METHOD_LABEL[a.verification_method_used ?? 'system']}{a.distance_meters != null && ` · ${Math.round(a.distance_meters)} m`}
               <div className="muted">{fmtDateTime(a.marked_at)}</div>{a.note && <div className="muted">“{a.note}”</div>}
-              {a.evidence_path && <button className="btn" onClick={() => openPrivateFile('evidence', a.evidence_path!).catch((e) => act.setError(e.message))}>View evidence</button>}</>) : '—'}</td>
-            <td>{needs ? <Pill bg="#fef3c7" color="#92400e">⚠ Needs review</Pill> : a ? <span className="muted">✓</span> : ''}</td>
+              {filesOf(a).map((p, i, all) => <button key={p} className="btn" onClick={() => openPrivateFile('evidence', p).catch((e) => act.setError(e.message))}>{all.length > 1 ? `File ${i + 1}` : 'View file'}</button>)}</>) : '—'}</td>
+            <td>{needs ? (<div className="stack"><Pill tone="warn" icon="alert">Needs review</Pill>{canEdit && !locked && <button className="btn good" disabled={act.busy} onClick={() => approve(a)}>Approve</button>}</div>) : a ? <span className="muted">✓</span> : ''}</td>
             {canEdit && <td>{!locked && (editing === l.id ? (
               <div className="stack" style={{ minWidth: 230 }}>
                 <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as AttendanceStatus })}>{(Object.keys(STATUS_LABEL) as AttendanceStatus[]).map((k) => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select>
