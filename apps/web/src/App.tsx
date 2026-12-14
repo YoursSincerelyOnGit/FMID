@@ -32,6 +32,7 @@ export default function App() {
             <Route path="/auth/callback" element={<AuthCallback />} />
             <Route path="/unauthorized" element={<Unauthorized />} />
             <Route path="/" element={<RoleHome />} />
+            <Route path="/facilitator/schedule" element={<Navigate to="/facilitator" replace />} />
             <Route path="/admin/locations" element={<Navigate to="/locations" replace />} />
             <Route element={<ProtectedRoute />}>
               <Route element={<Layout />}>

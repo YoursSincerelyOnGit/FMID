@@ -14,7 +14,6 @@ const TEMPLATE = 'full_name,email,cohort\r\nThando Nkosi,thando@example.com,FMID
 
 /** Admin tool: CSV -> preview with validation -> create learners in chunks (invite-user Edge Function). */
 export function BulkLearnerUpload({ cohorts, onDone }: { cohorts: Cohort[]; onDone: () => void }) {
-  const [open, setOpen] = useState(false);
   const [defaultCohort, setDefaultCohort] = useState('');
   const [mode, setMode] = useState<'invite' | 'silent'>('invite');
   const [rows, setRows] = useState<Row[]>([]);
@@ -72,11 +71,9 @@ export function BulkLearnerUpload({ cohorts, onDone }: { cohorts: Cohort[]; onDo
   }
 
   const count = (s: Outcome['status']) => results?.filter((r) => r.status === s).length ?? 0;
-  if (!open) return <div style={{ marginBottom: 14 }}><button className="btn" onClick={() => setOpen(true)}>Bulk upload learners (CSV)</button></div>;
 
   return (
-    <div className="card stack">
-      <div className="row between"><h3 style={{ margin: 0 }}>Bulk upload learners</h3><button className="btn quiet" onClick={() => { reset(); setOpen(false); }}>Close</button></div>
+    <div className="stack">
       <p className="muted" style={{ margin: 0 }}>CSV with columns <b>full_name</b>, <b>email</b> and optionally <b>cohort</b> (the exact cohort name). Up to 500 learners.{' '}
         <button className="btn quiet" onClick={() => downloadText('fmid-learners-template.csv', '\uFEFF' + TEMPLATE)}>Download template</button></p>
       <div className="grid3">

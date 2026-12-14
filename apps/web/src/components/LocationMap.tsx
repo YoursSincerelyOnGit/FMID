@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -14,7 +14,11 @@ L.Icon.Default.mergeOptions({
 type Pos = [number, number];
 
 function ClickToSet({ onPick }: { onPick: (p: Pos) => void }) { useMapEvents({ click: (e) => onPick([e.latlng.lat, e.latlng.lng]) }); return null; }
-function Recenter({ pos }: { pos: Pos }) { const map = useMap(); map.setView(pos, map.getZoom()); return null; }
+function Recenter({ pos }: { pos: Pos }) {
+  const map = useMap();
+  useEffect(() => { map.setView(pos, map.getZoom()); }, [map, pos]);
+  return null;
+}
 function LocateMe({ onPick }: { onPick: (p: Pos) => void }) {
   const [busy, setBusy] = useState(false);
   return (
@@ -25,14 +29,16 @@ function LocateMe({ onPick }: { onPick: (p: Pos) => void }) {
 }
 
 /** Click the map (or "Use my location") to set the point; the circle shows the geofence radius. */
-export function LocationMap({ position, radius, onPick }: { position: Pos; radius: number; onPick: (p: Pos) => void }) {
+const defaultCenter: Pos = [-28.7282, 24.7499];
+
+export function LocationMap({ position, radius, onPick }: { position: Pos | null; radius: number; onPick: (p: Pos) => void }) {
   return (
     <div style={{ height: 420, border: '1px solid var(--line)', borderRadius: 6, overflow: 'hidden', position: 'relative' }}>
-      <MapContainer center={position} zoom={16} style={{ height: '100%', width: '100%' }}>
+      <MapContainer center={position ?? defaultCenter} zoom={15} style={{ height: '100%', width: '100%' }}>
         <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="© OpenStreetMap contributors" />
-        <ClickToSet onPick={onPick} /><Recenter pos={position} />
-        <Marker position={position} />
-        <Circle center={position} radius={radius} pathOptions={{ color: '#171C8F', fillOpacity: 0.15 }} />
+        <ClickToSet onPick={onPick} /><Recenter pos={position ?? defaultCenter} />
+        {position && <><Marker position={position} />
+          <Circle center={position} radius={radius} pathOptions={{ color: '#171C8F', fillOpacity: 0.15 }} /></>}
         <LocateMe onPick={onPick} />
       </MapContainer>
     </div>

@@ -21,6 +21,8 @@ export default function AdminUsers() {
     return { users, cohorts };
   }, []);
   const act = useAction();
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteMode, setInviteMode] = useState<'single' | 'bulk'>('single');
   const [inv, setInv] = useState({ email: '', full_name: '', role: 'learner' as Role, cohort_id: '' });
 
   const patch = (id: string, p: Record<string, unknown>) => act.run(async () => { await rpc('admin_update_profile', { p_id: id, p_patch: p }); reload(); });
@@ -37,19 +39,33 @@ export default function AdminUsers() {
 
   if (loading && !data) return <Loading />;
   return (
-    <Page title="Users" sub="Invite people, set roles, assign learners to a cohort. A learner's attendance obligation starts on the day they are assigned.">
+    <Page title="Users" sub="Invite people, set roles, assign learners to a cohort. A learner's attendance obligation starts on the day they are assigned."
+      actions={<button type="button" className="btn primary" aria-expanded={inviteOpen} aria-controls="invite-users" onClick={() => setInviteOpen(!inviteOpen)}>
+        {inviteOpen ? 'Hide invitations' : 'Invite users'}
+      </button>}>
       <ErrorBanner msg={error ?? act.error} /><OkBanner msg={act.ok} />
-      <BulkLearnerUpload cohorts={data?.cohorts ?? []} onDone={reload} />
-      <form onSubmit={invite} className="card stack">
-        <h3>Invite a user</h3>
-        <div className="grid3">
-          <Field label="Full name"><input required value={inv.full_name} onChange={(e) => setInv({ ...inv, full_name: e.target.value })} /></Field>
-          <Field label="Email"><input type="email" required value={inv.email} onChange={(e) => setInv({ ...inv, email: e.target.value })} /></Field>
-          <Field label="Role"><select value={inv.role} onChange={(e) => setInv({ ...inv, role: e.target.value as Role })}>{ROLES.map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</select></Field>
-          {inv.role === 'learner' && <Field label="Cohort"><select value={inv.cohort_id} onChange={(e) => setInv({ ...inv, cohort_id: e.target.value })}><option value="">None yet</option>{data?.cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>}
-        </div>
-        <div><button className="btn primary" disabled={act.busy}>Send invitation</button></div>
-      </form>
+      <div id="invite-users" hidden={!inviteOpen}>
+        <section className="card stack" aria-label="Invite users">
+          <div className="row" role="group" aria-label="Invitation method">
+            <button type="button" className="btn" aria-pressed={inviteMode === 'single'} onClick={() => setInviteMode('single')}>Invite one user</button>
+            <button type="button" className="btn" aria-pressed={inviteMode === 'bulk'} onClick={() => setInviteMode('bulk')}>Bulk upload learners (CSV)</button>
+          </div>
+          <div hidden={inviteMode !== 'single'}>
+            <form onSubmit={invite} className="stack" aria-label="Invite one user">
+              <div className="grid3">
+                <Field label="Full name"><input required value={inv.full_name} onChange={(e) => setInv({ ...inv, full_name: e.target.value })} /></Field>
+                <Field label="Email"><input type="email" required value={inv.email} onChange={(e) => setInv({ ...inv, email: e.target.value })} /></Field>
+                <Field label="Role"><select value={inv.role} onChange={(e) => setInv({ ...inv, role: e.target.value as Role })}>{ROLES.map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</select></Field>
+                {inv.role === 'learner' && <Field label="Cohort"><select value={inv.cohort_id} onChange={(e) => setInv({ ...inv, cohort_id: e.target.value })}><option value="">None yet</option>{data?.cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>}
+              </div>
+              <div><button className="btn primary" disabled={act.busy}>Send invitation</button></div>
+            </form>
+          </div>
+          <div hidden={inviteMode !== 'bulk'}>
+            <BulkLearnerUpload cohorts={data?.cohorts ?? []} onDone={reload} />
+          </div>
+        </section>
+      </div>
       <div className="tablewrap"><table>
         <thead><tr><th>Name</th><th>Role</th><th>Cohort</th><th>Exit date</th><th>Active</th></tr></thead>
         <tbody>{data?.users.map((u) => { const self = u.id === profile?.id; return (

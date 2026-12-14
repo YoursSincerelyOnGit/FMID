@@ -1,4 +1,4 @@
-export type ActivityType = 'microsoft' | 'km' | 'pm' | 'wil' | 'other';
+export type ActivityType = 'microsoft' | 'km' | 'pm' | 'wil' | 'other' | 'presence';
 export type VerificationMethod = 'geofence' | 'placement_site' | 'evidence' | 'manual';
 export type AttendanceStatus = 'present' | 'late' | 'absent' | 'on_leave';
 
@@ -9,6 +9,7 @@ export const ACTIVITY: Record<ActivityType, { label: string; short: string; colo
   km: { label: 'Knowledge Module (KM)', short: 'KM', color: '#FFFFFF', bg: '#1C8094' },
   pm: { label: 'Practical Module (PM)', short: 'PM', color: '#FFFFFF', bg: '#1D6960' },
   wil: { label: 'Work Integrated Learning (WIL)', short: 'WIL', color: '#FFFFFF', bg: '#171C8F' },
+  presence: { label: 'Daily presence', short: 'DP', color: '#FFFFFF', bg: '#465050' },
   other: { label: 'Other', short: 'OT', color: '#FFFFFF', bg: '#727578' },
 };
 export const METHOD_LABEL: Record<string, string> = {
@@ -42,7 +43,7 @@ export type LeaveRegisterRow = {
 };
 export type LeaveBalance = {
   learner_id: string; full_name: string | null; leave_type_id: string; name: string; code: string;
-  category: 'ordinary' | 'extended'; annual_days: number; taken_days: number; pending_days: number; remaining_days: number;
+  category: 'ordinary' | 'extended'; counts_against_balance: boolean; annual_days: number; taken_days: number; pending_days: number; remaining_days: number;
 };
 export type Cohort = { id: string; name: string; starts_on: string | null; ends_on: string | null };
 /** What the learner hero shows. All of it is written by the admin on the Cohorts page. */

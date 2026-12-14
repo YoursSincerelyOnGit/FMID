@@ -1,5 +1,5 @@
 import { useState, type SyntheticEvent } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { homeForRole } from '../../lib/roles';
@@ -9,6 +9,7 @@ import { Icon } from '../../components/Icon';
 import { ErrorBanner, OkBanner } from '../../components/ui';
 
 const DEMO = ['learner', 'facilitator', 'manager', 'admin', 'dedat'].map((r) => `${r}@fmid-demo.com`);
+const fmidLogo = import.meta.env.VITE_FMID_LOGO_URL as string | undefined;
 
 export default function Login() {
   const { profile, loading } = useAuth();
@@ -48,19 +49,10 @@ export default function Login() {
 
   return (
     <div className="authwrap">
-      <section className="authhero" aria-label="About FMID">
-        <img className="authphoto" src="/brand/login-hero.jpg" alt="" />
-        <span className="supergraphic" aria-hidden="true" />
-        <div className="authhero-in">
-          <h2 className="display">What is FMID</h2>
-          <p>Aligning people, education, skills and opportunities in the digital economy.</p>
-          <Link to="/about" viewTransition className="readmore">Read more<Icon name="arrow" size={18} /></Link>
-        </div>
-      </section>
-      <div className="authpane">
+      <div className="authpane single">
         <form onSubmit={submit} className="card authcard stack">
-          <Brand />
-          <div><h1>Welcome back</h1><p className="sub" style={{ margin: 0 }}>Sign in to the {APP_NAME}.</p></div>
+          {fmidLogo ? <img className="portal-logo" src={fmidLogo} alt="Forvis Mazars Institute of Development" /> : <Brand />}
+          <div><h1>{APP_NAME}</h1><p className="sub" style={{ margin: 0 }}>Sign in to your portal.</p></div>
           <ErrorBanner msg={error} /><OkBanner msg={info} persist />
           <label className="f">Email<span className="inwrap"><Icon name="mail" size={18} /><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" autoFocus /></span></label>
           <label className="f">Password
@@ -76,7 +68,6 @@ export default function Login() {
           <button className="btn primary big block" disabled={busy} aria-busy={busy}>{busy ? 'Signing in…' : <>Sign in<Icon name="arrow" size={18} /></>}</button>
           <button type="button" className="btn quiet block" onClick={forgot}>Forgot password</button>
           <p className="muted" style={{ textAlign: 'center', margin: 0 }}>Accounts are invite-only. Contact your programme administrator for access.</p>
-          <p className="authabout"><Link to="/about" viewTransition>What is FMID?</Link></p>
           {features.demoLoginHint && (
             <div className="devhint"><b>Dev environment demo accounts</b> (password is in the README)<br />{DEMO.map((d) => <code key={d} onClick={() => setEmail(d)} title="Click to fill">{d}</code>)}</div>
           )}

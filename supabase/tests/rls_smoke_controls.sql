@@ -75,7 +75,17 @@ set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000
 select public.sign_off_period('11111111-1111-1111-1111-111111111111', current_date, current_date + 5);
 \echo '^ expect: error You can only sign off days up to today'
 select period_start, period_end from public.sign_off_period('11111111-1111-1111-1111-111111111111', current_date - 3000, current_date - 2990);
-\echo '^ expect: one row (an old, empty period signs off fine)'
+\echo '^ expect: error There are no sessions in this period'
+reset role;
+insert into public.sessions (id, cohort_id, location_id, facilitator_id, title, starts_at, ends_at)
+values ('bbbbbbbb-0000-0000-0000-000000000004','11111111-1111-1111-1111-111111111111','33333333-3333-3333-3333-333333333333',
+        '00000000-0000-0000-0000-0000000000b1','Historical class',now() - interval '2995 days',now() - interval '2995 days' + interval '1 hour');
+set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b1',false);
+select public.sign_off_session('bbbbbbbb-0000-0000-0000-000000000004');
+reset role;
+set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000d1',false);
+select period_start, period_end from public.sign_off_period('11111111-1111-1111-1111-111111111111', current_date - 3000, current_date - 2990);
+\echo '^ expect: one row for the period containing a signed historical class'
 reset role;
 set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b1',false);
 select title from public.create_sessions(jsonb_build_array(jsonb_build_object(

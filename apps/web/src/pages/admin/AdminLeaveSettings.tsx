@@ -39,7 +39,7 @@ export default function AdminLeaveSettings() {
       <div className="tablewrap"><table><thead><tr><th>Name</th><th>Code</th><th>Category</th><th>Days / year</th><th>Document</th><th>Active</th></tr></thead>
         <tbody>{data?.types.map((x) => <tr key={x.id}><td>{x.name}</td><td>{x.code}</td><td>{x.category}</td>
           <td><input type="number" min={0} step={0.5} style={{ width: 90 }} defaultValue={x.annual_days} onBlur={(e) => Number(e.target.value) !== x.annual_days && upd(x.id, { annual_days: Number(e.target.value) })} /></td>
-          <td><input type="checkbox" checked={x.requires_attachment} onChange={(e) => upd(x.id, { requires_attachment: e.target.checked })} /></td>
+          <td>{x.code.toUpperCase() === 'SL' ? 'Sick leave rules' : <input type="checkbox" checked={x.requires_attachment} onChange={(e) => upd(x.id, { requires_attachment: e.target.checked })} />}</td>
           <td><input type="checkbox" checked={x.is_active} onChange={(e) => upd(x.id, { is_active: e.target.checked })} /></td></tr>)}</tbody></table></div>
       <h2>Public holidays</h2>
       <form onSubmit={addHol} className="card row"><input type="date" required value={h.date} onChange={(e) => setH({ ...h, date: e.target.value })} style={{ maxWidth: 180 }} />

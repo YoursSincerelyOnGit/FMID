@@ -63,7 +63,7 @@ export default function AdminCohorts() {
         <p className="muted" style={{ margin: 0 }}>This is the banner learners see at the top of Today. You can leave it blank now and write it later.</p>
         <CoursePageEditor name={f.name} draft={page} onChange={setPage} />
         <div><button className="btn primary" disabled={act.busy} aria-busy={act.busy}>Create</button></div></form>
-      {!data?.cohorts.length ? <Empty>No cohorts yet.</Empty> : data.cohorts.map((c) => (
+      {!data?.cohorts.length ? <Empty icon="people">No cohorts yet.</Empty> : data.cohorts.map((c) => (
         <div key={c.id} className="card"><div className="row between"><h3>{c.name}</h3><span className="muted">{data.learners.filter((l) => l.cohort_id === c.id).length} active learner(s) · {c.starts_on ?? '?'} → {c.ends_on ?? '?'}</span></div>
           <div className="muted">Facilitators:</div>
           <div className="row">{data.facs.length === 0 ? <span className="muted">No facilitator accounts yet.</span> : data.facs.map((fac) => { const on = data.links.some((l) => l.cohort_id === c.id && l.facilitator_id === fac.id);

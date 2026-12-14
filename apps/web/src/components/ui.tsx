@@ -1,5 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { ACTIVITY, type ActivityType } from '../lib/models';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'; import { ACTIVITY, type ActivityType } from '../lib/models';
 import { Icon, type IconName } from './Icon';
 
 export function Page({ title, sub, actions, children, headingLevel = 1 }: { title: string; sub?: string; actions?: ReactNode; children: ReactNode; headingLevel?: 1 | 2 }) {
@@ -14,6 +13,7 @@ export function Page({ title, sub, actions, children, headingLevel = 1 }: { titl
     </>
   );
 }
+
 export const ErrorBanner = ({ msg }: { msg?: string | null }) => (msg ? <div className="banner err" role="alert"><Icon name="alert" size={18} /><span>{msg}</span></div> : null);
 /** Success message. By default a toast that confirms the action and leaves by itself; `persist` keeps it inline (e.g. on the sign-in form). */
 export function OkBanner({ msg, persist }: { msg?: string | null; persist?: boolean }) {
@@ -41,15 +41,19 @@ export const Loading = ({ what = 'Loading…' }: { what?: string }) => (
     <div className="skel skel-card" /><div className="skel skel-card short" />
   </div>
 );
-export const Empty = ({ children, icon = 'folder' }: { children: ReactNode; icon?: IconName }) => <div className="empty"><Icon name={icon} size={28} />{children}</div>;
+export const Empty = ({ children, icon }: { children: ReactNode; icon?: IconName }) => (
+  <div className={icon ? 'empty' : 'empty empty-text'}>
+    {icon && <Icon name={icon} size={28} />}
+    {children}
+  </div>
+);
 
 export function Field({ label, children, style }: { label: string; children: ReactNode; style?: CSSProperties }) {
   return <label className="f" style={style}>{label}{children}</label>;
 }
 export function ActivityBadge({ type }: { type: ActivityType }) {
   const a = ACTIVITY[type] ?? ACTIVITY.other;
-  // category = solid Vision / primary fill with white text (statuses use the softer tones below, so the two never look alike)
-  return <span className="badge solid" style={{ background: a.bg, color: a.color }}>{a.label}</span>;
+  return <span className="badge">{a.label}</span>;
 }
 /** Soft status colours, all from the brand palette. `warn` = needs attention, `locked` = signed off. */
 export type Tone = 'neutral' | 'ok' | 'info' | 'warn' | 'leave' | 'bad' | 'live' | 'locked';
@@ -71,5 +75,24 @@ export function CohortSelect({ cohorts, value, onChange, required }: { cohorts: 
       <option value="">Select cohort…</option>
       {cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
     </select>
+  );
+}
+
+export function Modal({ open, onClose, title, children }:
+  { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const heading = useId();
+  useEffect(() => {
+    const d = ref.current; if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog ref={ref} className="modal" aria-labelledby={heading} onClose={onClose}
+            onClick={(e) => { if (e.target === ref.current) onClose(); }}>
+      <div className="row between"><h3 id={heading} style={{ margin: 0 }}>{title}</h3>
+        <button type="button" className="btn quiet" onClick={onClose} aria-label="Close">Close</button></div>
+      {open && children}
+    </dialog>
   );
 }

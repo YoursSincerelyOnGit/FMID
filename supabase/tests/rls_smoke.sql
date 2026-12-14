@@ -70,8 +70,10 @@ reset role;
 
 \echo '--- FACILITATOR'
 set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b1',false);
-\echo 'manual mark l2 without enough reason (expect error):'
-select 1 from public.staff_mark_attendance('44444444-4444-4444-4444-444444444444','00000000-0000-0000-0000-0000000000c2','present','manual','short');
+\echo 'first manual mark l2 without a reason (expect present):'
+select status from public.staff_mark_attendance('44444444-4444-4444-4444-444444444444','00000000-0000-0000-0000-0000000000c2','present','manual',null);
+\echo 'correction without a reason (expect error):'
+select 1 from public.staff_mark_attendance('44444444-4444-4444-4444-444444444444','00000000-0000-0000-0000-0000000000c2','absent','manual',null);
 \echo 'manual mark l2 (expect present/manual):'
 select status, verification_method_used from public.staff_mark_attendance('44444444-4444-4444-4444-444444444444','00000000-0000-0000-0000-0000000000c2','present','manual','Phone dead, I saw them in class');
 \echo 'verify before end (expect error):'
@@ -83,20 +85,23 @@ update public.sessions set starts_at=now()-interval '3 hours', ends_at=now()-int
 alter table public.sessions enable trigger sessions_signoff_lock;
 select public.close_finished_sessions();
 set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b1',false);
-\echo 'verify after end (expect 2 rows verified):'
+\echo 'verify after end (GPS and manual rows may already be verified):'
 select public.verify_session('44444444-4444-4444-4444-444444444444');
+select signed_at from public.sign_off_session('44444444-4444-4444-4444-444444444444');
 reset role;
 
 \echo '--- SIGN-OFF'
 set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000d1',false);
-select id, period_start from public.sign_off_period('11111111-1111-1111-1111-111111111111',(now() at time zone 'Africa/Johannesburg')::date - 1,(now() at time zone 'Africa/Johannesburg')::date + 1,'Nov') \gset so_
+select id, period_start from public.sign_off_period('11111111-1111-1111-1111-111111111111',(now() at time zone 'Africa/Johannesburg')::date - 1,(now() at time zone 'Africa/Johannesburg')::date,'Nov') \gset so_
 reset role;
 select 'locked rows (expect 2):', count(*) from public.attendance where locked_at is not null;
 set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b1',false);
 \echo 'facilitator edits after sign-off (expect locked):'
 select 1 from public.staff_mark_attendance('44444444-4444-4444-4444-444444444444','00000000-0000-0000-0000-0000000000c2','absent','manual','Correction attempt after lock');
 \echo 'facilitator schedules session in signed period (expect locked):'
-select 1 from public.create_sessions('[{"cohort_id":"11111111-1111-1111-1111-111111111111","location_id":"33333333-3333-3333-3333-333333333333","title":"x","starts_at":"2026-11-15T08:00:00Z","ends_at":"2026-11-15T09:00:00Z"}]'::jsonb);
+select 1 from public.create_sessions(jsonb_build_array(jsonb_build_object(
+  'cohort_id','11111111-1111-1111-1111-111111111111','location_id','33333333-3333-3333-3333-333333333333',
+  'title','x','starts_at',now() - interval '2 hours','ends_at',now() - interval '1 hour')));
 reset role;
 \echo 'superuser-level update still blocked by trigger (expect locked):'
 update public.attendance set status='absent' where learner_id='00000000-0000-0000-0000-0000000000c2';

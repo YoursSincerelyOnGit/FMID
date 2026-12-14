@@ -30,12 +30,21 @@ function ConsentGate() {
 }
 
 const initials = (name?: string | null) => (name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '?';
+const staffGroups = [
+  { title: 'Attendance', paths: ['/register', '/manager/signoff', '/reports'] },
+  { title: 'Learner support', paths: ['/manager/leave', '/manager/issues'] },
+  { title: 'Programme setup', paths: ['/admin/users', '/admin/cohorts', '/admin/placements', '/locations', '/admin/leave'] },
+];
 
 export function Layout() {
   const { profile, signOut } = useAuth();
   const { pathname } = useLocation();
   const pill = useRef<HTMLDivElement>(null);
   const links = routes.filter((r) => r.nav && profile && r.roles.includes(profile.role));
+  const grouped = profile?.role === 'manager' || profile?.role === 'admin';
+  const navLink = (r: (typeof links)[number]) => <NavLink key={r.path} to={r.path} end
+    onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
+    className={({ isActive }) => (isActive ? 'active' : '')}>{r.title}</NavLink>;
   // Glass tab indicator: one lens that springs to the active tab. It is measured from the real layout, and it also
   // keeps the active tab in view on a narrow screen where the tab bar scrolls sideways.
   useLayoutEffect(() => {
@@ -53,7 +62,7 @@ export function Layout() {
     const raf = requestAnimationFrame(() => { nav.dataset.ready = '1'; });   // first placement is instant, later ones animate
     window.addEventListener('resize', place);
     return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', place); };
-  }, [pathname, links.length, profile?.consented_at]);
+  }, [pathname, links.length, profile?.consented_at, grouped]);
   if (profile && !profile.consented_at) return <ConsentGate />;
   return (
     <div className="shell">
@@ -71,11 +80,20 @@ export function Layout() {
           <button className="btn quiet" onClick={signOut}>Sign out</button>
         </div>
       </header>
-      <nav className="navbar" aria-label="Main">
-        <div className="navpill" ref={pill}>
+      <nav className={`navbar${grouped ? ' grouped-nav' : ''}`} aria-label="Main">
+        {grouped ? <>
+          {links.filter((r) => r.path === '/manager').map(navLink)}
+          {staffGroups.map((group) => (
+            <details key={group.title} className="nav-group">
+              <summary className={group.paths.includes(pathname) ? 'active' : undefined}>{group.title}</summary>
+              <div>{group.paths.flatMap((path) => links.filter((r) => r.path === path)).map(navLink)}</div>
+            </details>
+          ))}
+          {links.filter((r) => r.devOnly).map(navLink)}
+        </> : <div className="navpill" ref={pill}>
           <span className="navind" aria-hidden="true" />
-          {links.map((r) => <NavLink key={r.path} to={r.path} end className={({ isActive }) => (isActive ? 'active' : '')}>{r.title}</NavLink>)}
-        </div>
+          {links.map(navLink)}
+        </div>}
       </nav>
       <main id="main" key={pathname} tabIndex={-1} className="pagefade"><Outlet /></main>
       <footer className="foot noprint"><span>{APP_NAME}</span><span>{APP_VERSION ? `v${APP_VERSION}` : ''}</span></footer>
