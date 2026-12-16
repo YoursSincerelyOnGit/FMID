@@ -67,7 +67,7 @@ export default function SessionRoster() {
   }, 'Saved.');
 
   return (
-    <Page title={s.title} sub={`${s.cohorts?.name} · ${s.locations?.name} · ${fmtDateTime(s.starts_at)} · ${sessionWindow(s)}`}
+    <Page title={s.title} sub={`${s.cohorts?.name} · ${s.verification_method === 'remote' ? 'Remote' : s.locations?.name} · ${fmtDateTime(s.starts_at)} · ${sessionWindow(s)}`}
       actions={<Link to={state?.verificationUrl ?? (profile?.role === 'facilitator' ? '/facilitator' : '/register')}>← Back</Link>}>
       <ErrorBanner msg={error ?? act.error} /><OkBanner msg={act.ok} />
       <div className="row" style={{ marginBottom: 12 }}>
@@ -98,7 +98,7 @@ export default function SessionRoster() {
           {pending.length > 0 && (
             <button className="btn good" disabled={act.busy} onClick={approveAll}>Approve all {pending.length} pending</button>)}
           <span className="muted">
-            {pending.length > 0 ? `${pending.length} learner(s) asked to be marked present from another place. Check their reason and files, then approve or correct.` : 'Nothing to approve. Check-ins at the venue are recorded automatically.'}
+            {pending.length > 0 ? `${pending.length} check-in(s) awaiting review. Review the roster before approving or correcting.` : 'No check-ins awaiting review.'}
           </span>
         </div>)}
       {canEdit && !locked && learners.length > 0 && <div className="card stack">

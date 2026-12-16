@@ -17,7 +17,7 @@ export function RegisterGrid({ reg, dates = reg.dates, linkLearners }: { reg: Re
           <tr key={l.id}>
             <td>{linkLearners ? <Link to={`/register/learners/${l.id}`}>{l.name}</Link> : l.name}</td>
             {dates.map((d) => <td key={d}>{(l.cells[d] ?? []).map((c, i) => (
-              <span key={i} className={`code ${c.code}`} title={`${c.title}${c.verified ? ' (verified)' : ' (not verified)'}${c.flagged ? ' — evidence/manual' : ''}`}>
+              <span key={i} className={`code ${c.code}`} title={`${c.title}${c.verified ? ' (verified)' : ' (not verified)'}${c.flagged ? ' — remote, evidence or manual entry' : ''}`}>
                 {attendanceCode(c)} </span>))}</td>)}
             <td><b>{l.present}</b></td><td><b>{l.absent}</b></td><td><b>{l.leave}</b></td>
           </tr>))}

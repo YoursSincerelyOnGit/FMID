@@ -61,8 +61,8 @@ export default function LearnerToday() {
 
   const checkIn = (s: SessionRow) => { setBusyId(s.id); act.run(async () => {
     try {
-      const pos = await getPosition();
-      put(await rpc<AttendanceRow>('mark_attendance', { p_session_id: s.id, p_lat: pos.coords.latitude, p_lng: pos.coords.longitude }));
+      const pos = s.verification_method === 'remote' ? null : await getPosition();
+      put(await rpc<AttendanceRow>('mark_attendance', { p_session_id: s.id, p_lat: pos?.coords.latitude ?? null, p_lng: pos?.coords.longitude ?? null }));
     } catch (e) {
       if (isOutOfRange(e)) setOffsiteFor(s.id);   // too far / no GPS: offer "mark me present anyway, with a reason"
       throw e;
@@ -97,6 +97,7 @@ export default function LearnerToday() {
 
   const sessions = data?.sessions ?? [];
   const venue = (session: SessionRow) => {
+    if (session.verification_method === 'remote') return 'Remote';
     if (session.verification_method !== 'placement_site') return session.locations?.name ?? 'Venue pending';
     const day = dateOf(session.starts_at);
     const site = data?.placements.find((p) => p.starts_on <= day && p.ends_on >= day)?.locations;
@@ -138,7 +139,7 @@ export default function LearnerToday() {
                 {mine ? (<>
                   <StatusPill status={mine.status} label={STATUS_LABEL[mine.status]} fresh={fresh === s.id} />
                   {/* GPS check-ins and system rows are verified automatically; only an off-site / evidence claim waits */}
-                  <div className="muted">{mine.facilitator_verified_at ? (mine.source === 'rpc' && mine.verification_method_used === 'evidence' ? <><Icon name="check" size={14} /> Approved by your facilitator</> : <><Icon name="check" size={14} /> Recorded</>) : 'Waiting for facilitator approval'}</div>
+                  <div className="muted">{mine.facilitator_verified_at ? (mine.source === 'rpc' && ['evidence', 'remote'].includes(mine.verification_method_used ?? '') ? <><Icon name="check" size={14} /> Approved by your facilitator</> : <><Icon name="check" size={14} /> Recorded</>) : 'Waiting for facilitator approval'}</div>
                 </>) : s.verification_method === 'manual' ? <span className="muted">Your facilitator marks attendance</span>
                   : phase === 'scheduled' ? <span className="muted">Check-in not open yet</span>
                   : phase === 'ended' ? <span className="muted">Session ended</span>
@@ -146,7 +147,7 @@ export default function LearnerToday() {
                     ? <button className="btn primary" disabled={busyId === s.id} aria-busy={busyId === s.id} onClick={() => { evidenceFor.current = s.id; fileRef.current?.click(); }}>{busyId === s.id ? 'Sending…' : 'Check in with evidence'}</button>
                     : (<div className="stack">
                         <button className="btn primary" disabled={busyId === s.id} aria-busy={busyId === s.id} onClick={() => checkIn(s)}>{busyId === s.id ? 'Checking in…' : 'Check in'}</button>
-                        {offsiteFor !== s.id && <button className="btn" disabled={busyId === s.id} onClick={() => { act.setError(null); setOffsiteFor(s.id); }}>Not at the venue?</button>}
+                        {gps && offsiteFor !== s.id && <button className="btn" disabled={busyId === s.id} onClick={() => { act.setError(null); setOffsiteFor(s.id); }}>Not at the venue?</button>}
                       </div>)}
               </div>
             </div>

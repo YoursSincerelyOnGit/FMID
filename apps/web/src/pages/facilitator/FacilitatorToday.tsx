@@ -68,7 +68,7 @@ export default function FacilitatorToday() {
   const announcementText = announcementDraft ?? currentAnnouncement;
   const now = useNow();
   useAutoRefresh(reload);
-  const [live, setLive] = useState({ cohort: '', location: '', title: '', activity: 'other' as ActivityType, end: '', method: 'geofence' as VerificationMethod });
+  const [live, setLive] = useState({ cohort: '', location: '', title: '', activity: 'other' as ActivityType, end: '', method: 'remote' as VerificationMethod });
   const [editing, setEditing] = useState<string | null>(null);
   const [ef, setEf] = useState<EditForm | null>(null);
 
@@ -95,7 +95,7 @@ export default function FacilitatorToday() {
     reload();
   };
   const startLive = (e: SyntheticEvent) => { e.preventDefault(); act.run(async () => {
-    await rpc('start_session_now', { p_cohort: live.cohort, p_location: live.location, p_title: live.title.trim() || ACTIVITY[live.activity].label, p_activity: live.activity, p_method: live.method, p_end: live.end ? saTs(today, live.end) : null });
+    await rpc('start_session_now', { p_cohort: live.cohort, p_location: live.method === 'remote' ? null : live.location, p_title: live.title.trim() || ACTIVITY[live.activity].label, p_activity: live.activity, p_method: live.method, p_end: live.end ? saTs(today, live.end) : null });
     setLive({ ...live, title: '', end: '' }); showCreated([today]);
   }, 'Session started.'); };
   const remove = (s: SessionRow) => { if (!window.confirm(`Delete "${s.title}"?`)) return; act.run(async () => { const deleted = await query<{ id: string }[]>(supabase.from('sessions').delete().eq('id', s.id).select('id')); if (!deleted.length) throw new Error('This session could not be deleted.'); reload(); }); };
@@ -108,13 +108,14 @@ export default function FacilitatorToday() {
   // ---- edit a session (only before it starts; the database enforces the same rule) ----
   const startEdit = (s: SessionRow) => {
     act.setError(null); setEditing(s.id);
-    setEf({ title: s.title, location: s.location_id, activity: s.activity_type, method: s.verification_method, date: dateOf(s.starts_at), start: timeOf(s.starts_at), end: timeOf(s.ends_at) });
+    setEf({ title: s.title, location: s.location_id ?? '', activity: s.activity_type, method: s.verification_method, date: dateOf(s.starts_at), start: timeOf(s.starts_at), end: timeOf(s.ends_at) });
   };
   const saveEdit = (s: SessionRow) => { if (!ef) return; act.run(async () => {
+    if (ef.method !== 'remote' && !ef.location) throw new Error('Select a location.');
     if (!s.open_ended && ef.end <= ef.start) throw new Error('End time must be after the start time.');
     if (saTs(ef.date, ef.start) <= new Date().toISOString()) throw new Error('The new start time must be in the future. A session that has started can no longer be moved.');
     const patch: Record<string, unknown> = {
-      title: ef.title.trim() || ACTIVITY[ef.activity].label, activity_type: ef.activity, location_id: ef.location,
+      title: ef.title.trim() || ACTIVITY[ef.activity].label, activity_type: ef.activity, location_id: ef.method === 'remote' ? null : ef.location,
       verification_method: ef.method, starts_at: saTs(ef.date, ef.start),
       ends_at: s.open_ended ? saStart(addDays(ef.date, 1)) : saTs(ef.date, ef.end),
     };
@@ -127,14 +128,17 @@ export default function FacilitatorToday() {
   const Card = (s: SessionRow) => {
     const st = stat(s); const phase = phaseOf(s);
     const canEdit = s.facilitator_id === profile?.id && phase === 'scheduled' && !st.hasRows && new Date(s.starts_at).getTime() > now;
-    const locs = data?.locations.some((l) => l.id === s.location_id) ? data.locations : [...(data?.locations ?? []), { id: s.location_id, name: s.locations?.name ?? 'Current location' }];
+    const locs = [...(data?.locations ?? [])];
+    if (s.location_id && !locs.some((l) => l.id === s.location_id)) {
+      locs.push({ id: s.location_id, name: s.locations?.name ?? 'Current location' });
+    }
     return (
       <div key={s.id} className="card session">
         <div className="row between">
           <div>
             <h3>{s.title} {phase === 'open' ? <Pill tone="ok">Check-in open</Pill> : phase === 'ended' ? <Pill>Ended</Pill> : <Pill>Scheduled</Pill>}</h3>
             <ActivityBadge type={s.activity_type} />
-            <div className="meta"><span><Icon name="people" />{s.cohorts?.name}</span><span><Icon name="pin" />{s.locations?.name}</span><span><Icon name="calendar" />{fmtDay(dateOf(s.starts_at))}</span><span><Icon name="clock" />{sessionWindow(s)}</span></div>
+            <div className="meta"><span><Icon name="people" />{s.cohorts?.name}</span><span><Icon name="pin" />{s.verification_method === 'remote' ? 'Remote' : s.locations?.name}</span><span><Icon name="calendar" />{fmtDay(dateOf(s.starts_at))}</span><span><Icon name="clock" />{sessionWindow(s)}</span></div>
           </div>
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontSize: 22, fontWeight: 700 }}>{st.here}<span className="muted"> / {st.expected} here</span></div>
@@ -151,10 +155,10 @@ export default function FacilitatorToday() {
             <strong>Edit session</strong>
             <div className="grid3">
               <Field label="Title"><input value={ef.title} onChange={(e) => setE('title', e.target.value)} /></Field>
-              <Field label="Location"><select value={ef.location} onChange={(e) => setE('location', e.target.value)}>{locs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>
+              {ef.method !== 'remote' && <Field label="Location"><select value={ef.location} onChange={(e) => setE('location', e.target.value)}><option value="">Select…</option>{locs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>}
               <Field label="Activity type"><select value={ef.activity} onChange={(e) => setE('activity', e.target.value as ActivityType)}>{(Object.keys(ACTIVITY) as ActivityType[]).map((k) => <option key={k} value={k}>{ACTIVITY[k].label}</option>)}</select></Field>
               <Field label="How attendance is verified"><select value={ef.method} onChange={(e) => setE('method', e.target.value as VerificationMethod)}>
-                {(['geofence', 'placement_site', 'evidence', 'manual'] as const).map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}</select></Field>
+                {(['remote', 'geofence', 'placement_site', 'evidence', 'manual'] as const).map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}</select></Field>
               <Field label="Date"><input type="date" min={today} value={ef.date} onChange={(e) => setE('date', e.target.value)} /></Field>
               <Field label="Start time"><input type="time" value={ef.start} onChange={(e) => setE('start', e.target.value)} /></Field>
               {!s.open_ended && <Field label="End time"><input type="time" value={ef.end} onChange={(e) => setE('end', e.target.value)} /></Field>}
@@ -180,18 +184,18 @@ export default function FacilitatorToday() {
           <form onSubmit={startLive} className="stack">
             <div className="grid3">
               <Field label="Cohort"><select required value={live.cohort} onChange={(e) => setLive({ ...live, cohort: e.target.value })}><option value="">Select…</option>{data?.cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-              <Field label="Location"><select required value={live.location} onChange={(e) => setLive({ ...live, location: e.target.value })}><option value="">Select…</option>{data?.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>
+              {live.method !== 'remote' && <Field label="Location"><select required value={live.location} onChange={(e) => setLive({ ...live, location: e.target.value })}><option value="">Select…</option>{data?.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>}
               <Field label="Activity"><select value={live.activity} onChange={(e) => setLive({ ...live, activity: e.target.value as ActivityType })}>{(Object.keys(ACTIVITY) as ActivityType[]).map((k) => <option key={k} value={k}>{ACTIVITY[k].label}</option>)}</select></Field>
               <Field label="Title (optional)"><input value={live.title} onChange={(e) => setLive({ ...live, title: e.target.value })} /></Field>
               <Field label="End time (optional)"><input type="time" value={live.end} onChange={(e) => setLive({ ...live, end: e.target.value })} /></Field>
               <Field label="Attendance method"><select value={live.method} onChange={(e) => setLive({ ...live, method: e.target.value as VerificationMethod })}>
-                {(['geofence', 'placement_site', 'evidence', 'manual'] as const).map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}</select></Field>
+                {(['remote', 'geofence', 'placement_site', 'evidence', 'manual'] as const).map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}</select></Field>
             </div>
             <p className="muted">Starts immediately. Leave the end time blank to end it manually.</p>
             <div><button className="btn primary" disabled={act.busy || !data?.cohorts.length}>Start session</button></div>
           </form>
         )}
-        <p className="muted">Use venue GPS for on-site check-ins or host-site GPS for assigned placements. Learners elsewhere can request facilitator review. Use Daily presence when attendance is required independently of a class.</p>
+        <p className="muted">Remote check-ins require facilitator approval. Use venue GPS for on-site check-ins or host-site GPS for assigned placements. Learners elsewhere can request facilitator review. Use Daily presence when attendance is required independently of a class.</p>
       </section>
       </div>
       <details className="card">

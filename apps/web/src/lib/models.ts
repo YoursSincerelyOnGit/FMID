@@ -1,5 +1,5 @@
 export type ActivityType = 'microsoft' | 'km' | 'pm' | 'wil' | 'other' | 'presence';
-export type VerificationMethod = 'geofence' | 'placement_site' | 'evidence' | 'manual';
+export type VerificationMethod = 'geofence' | 'placement_site' | 'evidence' | 'manual' | 'remote';
 export type AttendanceStatus = 'present' | 'late' | 'absent' | 'on_leave';
 
 // Activity categories use the brand's Vision palette (Starlight / Nova / Aurora, dark step) and Indigo Dye, with white text.
@@ -13,14 +13,14 @@ export const ACTIVITY: Record<ActivityType, { label: string; short: string; colo
   other: { label: 'Other', short: 'OT', color: '#FFFFFF', bg: '#727578' },
 };
 export const METHOD_LABEL: Record<string, string> = {
-  geofence: 'GPS (venue)', placement_site: 'GPS (host site)', evidence: 'Evidence', manual: 'Manual', system: 'System',
+  remote: 'Remote check-in (no GPS)', geofence: 'GPS (venue)', placement_site: 'GPS (host site)', evidence: 'Evidence', manual: 'Manual', system: 'System',
 };
 export const STATUS_LABEL: Record<AttendanceStatus, string> = {
   present: 'Present', late: 'Late', absent: 'Absent', on_leave: 'On leave',
 };
 
 export type SessionRow = {
-  id: string; cohort_id: string; location_id: string; facilitator_id: string; title: string;
+  id: string; cohort_id: string; location_id: string | null; facilitator_id: string; title: string;
   activity_type: ActivityType; verification_method: VerificationMethod;
   starts_at: string; ends_at: string; is_active: boolean; is_live: boolean; open_ended: boolean; closed_at: string | null;
   late_after_minutes: number;

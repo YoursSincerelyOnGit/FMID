@@ -72,7 +72,11 @@ Deno.serve(async (req) => {
 
   // 2) are they an active admin? (service client reads the real role from the database)
   const admin = createClient(url, service);
-  const { data: me } = await admin.from('profiles').select('role, is_active').eq('id', user.id).maybeSingle();
+  const { data: me, error: profileError } = await admin.from('profiles').select('role, is_active').eq('id', user.id).maybeSingle();
+  if (profileError) {
+    console.error('Could not verify invitation permissions', { code: profileError.code });
+    return json(500, { error: 'Could not verify invitation permissions. Check the invite-user function logs.' });
+  }
   if (!me?.is_active || me.role !== 'admin') return json(403, { error: 'Only admins can invite users' });
 
   let body: { email?: string; full_name?: string; role?: string; cohort_id?: string | null;

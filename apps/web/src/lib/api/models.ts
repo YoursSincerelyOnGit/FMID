@@ -1,10 +1,12 @@
 // Hand-written until `npm run types` is wired in; then derive these from Database['public']['Tables'].
+import type { VerificationMethod } from '../models';
+
 export type ActivityType = 'microsoft' | 'km' | 'pm' | 'wil' | 'other';
-export type VerificationMethod = 'geofence' | 'placement_site' | 'evidence' | 'manual';
+export type { VerificationMethod } from '../models';
 export type AttendanceStatus = 'present' | 'late' | 'absent' | 'on_leave';
 
 export type Session = {
-  id: string; cohort_id: string; location_id: string; facilitator_id: string; title: string;
+  id: string; cohort_id: string; location_id: string | null; facilitator_id: string; title: string;
   activity_type: ActivityType; verification_method: VerificationMethod;
   starts_at: string; ends_at: string; is_active: boolean; is_live: boolean;
 };
@@ -19,6 +21,6 @@ export type LeaveBalance = {
   annual_days: number; taken_days: number; pending_days: number; remaining_days: number;
 };
 export type NewSession = {
-  cohort_id: string; location_id: string; title: string; activity_type: ActivityType;
+  cohort_id: string; location_id: string | null; title: string; activity_type: ActivityType;
   verification_method: VerificationMethod; starts_at: string; ends_at: string;
 };

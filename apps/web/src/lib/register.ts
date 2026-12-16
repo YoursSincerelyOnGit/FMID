@@ -49,7 +49,7 @@ export function buildRegister(rows: RegisterRow[], leave: LeaveRegisterRow[], se
 export type RegisterExportMeta = { cohort: string; from: string; to: string; signoff?: Signed; sessions: RegisterSession[] };
 export const auditTimestamp = (stamp: string) => `${dateOf(stamp)} ${timeOf(stamp)} SAST`;
 export const attendanceCode = (cell: Cell) => cell.code + (cell.flagged ? '*' : '') + (!cell.verified && cell.code !== '·' ? '○' : '');
-export const registerLegend = 'P present · LT late · A absent · L leave · ML maternity leave · · unmarked · * evidence or manual entry · ○ awaiting verification';
+export const registerLegend = 'P present · LT late · A absent · L leave · ML maternity leave · · unmarked · * remote, evidence or manual entry · ○ awaiting verification';
 export const signatureStatus = (session: RegisterSession, signoff?: Signed) =>
   session.session_signoffs ? 'Signed' : signoff ? 'Legacy period lock' : 'Awaiting signature';
 

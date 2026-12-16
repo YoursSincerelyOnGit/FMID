@@ -24,7 +24,10 @@ values ('fa000000-0000-0000-0000-000000000008', 'Feedback test venue', -33.92, 1
 insert into public.leave_types (id, name, code, annual_days, requires_attachment)
 values ('fa000000-0000-0000-0000-000000000009', 'Feedback sick leave', 'SL', 10, true);
 insert into storage.objects (bucket_id, name)
-values ('leave-documents', 'fa000000-0000-0000-0000-000000000003/test.pdf');
+values
+  ('leave-documents', 'fa000000-0000-0000-0000-000000000003/test.pdf'),
+  ('evidence', 'fa000000-0000-0000-0000-000000000003/linked.pdf'),
+  ('evidence', 'fa000000-0000-0000-0000-000000000003/unlinked.pdf');
 
 set local role authenticated;
 do $$
@@ -38,6 +41,8 @@ declare
   v_venue constant uuid := 'fa000000-0000-0000-0000-000000000008';
   v_sick constant uuid := 'fa000000-0000-0000-0000-000000000009';
   v_session public.sessions;
+  v_remote public.sessions;
+  v_mark public.attendance;
   v_leave public.leave_requests;
   v_split public.leave_requests;
   v_updated int;
@@ -72,11 +77,35 @@ begin
     raise exception 'Corrections accepted without a reason';
   exception when invalid_parameter_value then null; end;
 
+  perform public.staff_mark_attendance(v_session.id, v_learner, 'present', 'evidence',
+    'Verified with uploaded evidence', v_learner::text || '/linked.pdf');
+  if not exists (select 1 from storage.objects where bucket_id = 'evidence' and name = v_learner::text || '/linked.pdf')
+      or exists (select 1 from storage.objects where bucket_id = 'evidence' and name = v_learner::text || '/unlinked.pdf')
+      or exists (select 1 from storage.objects where bucket_id = 'leave-documents' and name = v_learner::text || '/test.pdf') then
+    raise exception 'Facilitator storage access does not match the roster';
+  end if;
+
+  select * into v_remote from public.start_session_now(v_cohort, null, 'Remote class', 'other', 'remote', null);
   perform set_config('request.jwt.claim.sub', v_outsider::text, true);
+  if exists (select 1 from storage.objects where bucket_id = 'evidence' and name = v_learner::text || '/linked.pdf') then
+    raise exception 'Learner can read another learner''s evidence';
+  end if;
+  begin
+    perform public.mark_attendance(v_remote.id, null, null);
+    raise exception 'Learner checked in remotely to another cohort';
+  exception when insufficient_privilege then null; end;
   if exists (select 1 from public.cohort_announcements where cohort_id = v_cohort) then
     raise exception 'Learner can see another cohort announcement';
   end if;
   perform set_config('request.jwt.claim.sub', v_learner::text, true);
+  if not exists (select 1 from storage.objects where bucket_id = 'leave-documents' and name = v_learner::text || '/test.pdf') then
+    raise exception 'Learner cannot access their own medical certificate';
+  end if;
+  select * into v_mark from public.mark_attendance(v_remote.id, null, null);
+  if v_mark.verification_method_used <> 'remote' or v_mark.marked_lat is not null
+      or v_mark.marked_lng is not null or v_mark.facilitator_verified_at is not null then
+    raise exception 'Remote check-in should store no GPS and await approval';
+  end if;
   if not exists (select 1 from public.cohort_announcements where cohort_id = v_cohort) then
     raise exception 'Learner cannot see their cohort announcement';
   end if;
