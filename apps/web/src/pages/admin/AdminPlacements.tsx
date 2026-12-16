@@ -31,7 +31,7 @@ export default function AdminPlacements() {
         <Field label="From"><input type="date" required value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
         <Field label="To"><input type="date" required min={f.from} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
       </div><div><button className="btn primary" disabled={act.busy}>Assign</button></div></form>
-      {!data?.placements.length ? <Empty>No placements yet.</Empty> : (
+      {!data?.placements.length ? <Empty icon="briefcase">No placements yet.</Empty> : (
         <div className="tablewrap"><table><thead><tr><th>Learner</th><th>Host employer</th><th>Dates</th><th /></tr></thead>
           <tbody>{data.placements.map((p) => <tr key={p.id}><td>{p.profiles?.full_name}</td><td>{p.locations?.name}</td><td>{p.starts_on} → {p.ends_on}</td>
             <td><button className="btn danger" onClick={() => act.run(async () => { await write(supabase.from('learner_placements').delete().eq('id', p.id)); reload(); })}>Remove</button></td></tr>)}</tbody></table></div>)}

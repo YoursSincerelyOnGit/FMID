@@ -9,3 +9,13 @@ export const requestLeave = (type: string, start: string, end: string, reason: s
 export const cancelLeave = (id: string) => rpc('cancel_leave', { p_id: id });
 export const decideLeave = (id: string, decision: 'approved' | 'rejected', note?: string) =>
   rpc('decide_leave', { p_id: id, p_decision: decision, p_note: note ?? null });
+
+/** Older projects can read leave history before the sick-certificate migration is applied. */
+export async function loadLeaveHistory<T>(load: (certificateField: string) => PromiseLike<{
+  data: unknown; error: { code: string; message: string } | null;
+}>) {
+  let result = await load('needs_sick_certificate,');
+  const legacy = result.error?.code === '42703' && result.error.message.includes('needs_sick_certificate');
+  if (legacy) result = await load('');
+  return { rows: await query<T[]>(Promise.resolve(result)), certificatesAvailable: !legacy };
+}

@@ -1,0 +1,78 @@
+import { useState, type SyntheticEvent } from 'react';
+import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../contexts/AuthContext';
+import { useAction, useLoad } from '../../lib/useLoad';
+import { query, rpc, uploadFile } from '../../lib/api/rpc';
+import type { LeaveBalance } from '../../lib/models';
+import { Empty, ErrorBanner, Field, Loading, Modal, OkBanner, Page, StatusPill } from '../../components/ui';
+
+type LeaveType = { id: string; name: string; code: string; category: 'ordinary' | 'extended'; requires_attachment: boolean };
+type Req = { id: string; starts_on: string; ends_on: string; working_days: number; status: string; reason: string | null; decision_note: string | null; leave_types: { name: string } | null };
+
+export default function LearnerLeave() {
+  const { profile } = useAuth();
+  const { data, error, loading, reload } = useLoad(async () => {
+    const [types, balances, reqs] = await Promise.all([
+      query<LeaveType[]>(supabase.from('leave_types').select('id, name, code, category, requires_attachment').eq('is_active', true).order('name')),
+      query<LeaveBalance[]>(supabase.from('leave_balances').select('*').eq('learner_id', profile!.id)),
+      query<Req[]>(supabase.from('leave_requests').select('id, starts_on, ends_on, working_days, status, reason, decision_note, leave_types(name)').eq('learner_id', profile!.id).order('starts_on', { ascending: false })),
+    ]);
+    return { types, balances, reqs };
+  }, [profile?.id]);
+  const act = useAction();
+  const [open, setOpen] = useState(false);
+  const [typeId, setTypeId] = useState(''); const [start, setStart] = useState(''); const [end, setEnd] = useState('');
+  const [reason, setReason] = useState(''); const [file, setFile] = useState<File | null>(null);
+
+  if (loading && !data) return <Loading />;
+  const type = data?.types.find((t) => t.id === typeId);
+  const ordinary = (data?.balances ?? []).filter((b) => b.category === 'ordinary');
+  const extended = (data?.balances ?? []).filter((b) => b.category === 'extended');
+
+  const submit = (e: SyntheticEvent) => { e.preventDefault(); act.run(async () => {
+    const path = file ? await uploadFile('leave-documents', profile!.id, file) : null;
+    await rpc('request_leave', { p_type: typeId, p_start: start, p_end: end, p_reason: reason || null, p_attachment_path: path });
+    setTypeId(''); setStart(''); setEnd(''); setReason(''); setFile(null); setOpen(false); reload();
+  }, 'Leave request sent to your manager.'); };
+
+  return (
+    <Page title="My Leave" sub="Working days only (weekends and public holidays are not counted). Balances update when a manager approves."
+      actions={<button className="btn primary" onClick={() => { act.setError(null); setOpen(true); }}>Request leave</button>}>
+      <ErrorBanner msg={error ?? (open ? null : act.error)} /><OkBanner msg={act.ok} />
+      <div className="grid3">
+        {ordinary.map((b) => (
+          <div key={b.leave_type_id} className="card"><h3>{b.name}</h3>
+            <div style={{ fontSize: 28, fontWeight: 700 }}>{b.remaining_days}<span className="muted"> / {b.annual_days} days left</span></div>
+            <div className="muted">Taken {b.taken_days} · Pending {b.pending_days}</div></div>))}
+      </div>
+      {extended.length > 0 && (<><h2>Extended leave</h2><div className="grid3">
+        {extended.map((b) => <div key={b.leave_type_id} className="card"><h3>{b.name}</h3><div className="muted">Does not use your ordinary balance. Taken {b.taken_days} day(s) · Pending {b.pending_days}</div></div>)}</div></>)}
+
+      <Modal open={open} onClose={() => setOpen(false)} title="Request leave">
+      <ErrorBanner msg={act.error} />
+      <form onSubmit={submit} className="stack">
+        <Field label="Leave type"><select required value={typeId} onChange={(e) => setTypeId(e.target.value)}>
+          <option value="">Select…</option>{data?.types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.category === 'extended' ? ' (extended)' : ''}</option>)}</select></Field>
+        <div className="grid2">
+          <Field label="From"><input type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+          <Field label="To"><input type="date" required min={start} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+        </div>
+        <Field label="Reason (optional)"><textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        <Field label={`Supporting document ${type?.requires_attachment ? '(required)' : '(optional)'} — PDF/JPG/PNG, max 5 MB`}>
+          <input type="file" accept="application/pdf,image/jpeg,image/png" required={!!type?.requires_attachment} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
+        <button className="btn primary" disabled={act.busy}>{act.busy ? 'Sending…' : 'Send request'}</button>
+      </form>
+      </Modal>
+
+      <h2>My requests</h2>
+      {!data?.reqs.length ? <Empty>No leave requests yet.</Empty> : (
+        <div className="tablewrap"><table>
+          <thead><tr><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th /></tr></thead>
+          <tbody>{data.reqs.map((r) => (
+            <tr key={r.id}><td>{r.leave_types?.name}</td><td>{r.starts_on} → {r.ends_on}</td><td>{r.working_days}</td>
+              <td><StatusPill status={r.status} />{r.decision_note && <div className="muted">{r.decision_note}</div>}</td>
+              <td>{r.status === 'pending' && <button className="btn" onClick={() => act.run(async () => { await rpc('cancel_leave', { p_id: r.id }); reload(); })}>Cancel</button>}</td></tr>))}</tbody>
+        </table></div>)}
+    </Page>
+  );
+}

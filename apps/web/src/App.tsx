@@ -10,6 +10,7 @@ import Login from './pages/shared/Login';
 import AuthCallback from './pages/shared/AuthCallback';
 import SetPassword from './pages/shared/SetPassword';
 import Unauthorized from './pages/shared/Unauthorized';
+import About from './pages/shared/About';
 
 const lazyRoutes = routes.map((r) => ({ ...r, Page: lazy(r.load) }));
 
@@ -27,9 +28,11 @@ export default function App() {
         <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/about" element={<About />} />
             <Route path="/auth/callback" element={<AuthCallback />} />
             <Route path="/unauthorized" element={<Unauthorized />} />
             <Route path="/" element={<RoleHome />} />
+            <Route path="/facilitator/schedule" element={<Navigate to="/facilitator" replace />} />
             <Route path="/admin/locations" element={<Navigate to="/locations" replace />} />
             <Route element={<ProtectedRoute />}>
               <Route element={<Layout />}>

@@ -14,7 +14,6 @@ const TEMPLATE = 'full_name,email,cohort\r\nThando Nkosi,thando@example.com,FMID
 
 /** Admin tool: CSV -> preview with validation -> create learners in chunks (invite-user Edge Function). */
 export function BulkLearnerUpload({ cohorts, onDone }: { cohorts: Cohort[]; onDone: () => void }) {
-  const [open, setOpen] = useState(false);
   const [defaultCohort, setDefaultCohort] = useState('');
   const [mode, setMode] = useState<'invite' | 'silent'>('invite');
   const [rows, setRows] = useState<Row[]>([]);
@@ -72,11 +71,9 @@ export function BulkLearnerUpload({ cohorts, onDone }: { cohorts: Cohort[]; onDo
   }
 
   const count = (s: Outcome['status']) => results?.filter((r) => r.status === s).length ?? 0;
-  if (!open) return <div style={{ marginBottom: 14 }}><button className="btn" onClick={() => setOpen(true)}>Bulk upload learners (CSV)</button></div>;
 
   return (
-    <div className="card stack">
-      <div className="row between"><h3 style={{ margin: 0 }}>Bulk upload learners</h3><button className="btn quiet" onClick={() => { reset(); setOpen(false); }}>Close</button></div>
+    <div className="stack">
       <p className="muted" style={{ margin: 0 }}>CSV with columns <b>full_name</b>, <b>email</b> and optionally <b>cohort</b> (the exact cohort name). Up to 500 learners.{' '}
         <button className="btn quiet" onClick={() => downloadText('fmid-learners-template.csv', '\uFEFF' + TEMPLATE)}>Download template</button></p>
       <div className="grid3">
@@ -90,8 +87,7 @@ export function BulkLearnerUpload({ cohorts, onDone }: { cohorts: Cohort[]; onDo
       {fileError && <div className="banner err" role="alert">{fileError}</div>}
 
       {rows.length > 0 && !results && (<>
-        <div className="row"><Pill bg="#dcfce7" color="#166534">{valid.length} ready</Pill>{rows.length - valid.length > 0 && <Pill bg="#fee2e2" color="#991b1b">{rows.length - valid.length} with problems (will be skipped)</Pill>}</div>
-        <div className="tablewrap" style={{ maxHeight: 280, overflowY: 'auto' }}><table>
+              <div className="row"><Pill tone="ok">{valid.length} ready</Pill>{rows.length - valid.length > 0 && <Pill tone="bad">{rows.length - valid.length} with problems (will be skipped)</Pill>}</div>        <div className="tablewrap" style={{ maxHeight: 280, overflowY: 'auto' }}><table>
           <thead><tr><th>Line</th><th>Name</th><th>Email</th><th>Cohort</th><th /></tr></thead>
           <tbody>{rows.slice(0, 200).map((r) => (
             <tr key={r.line} style={r.error ? { background: '#fef2f2' } : undefined}>
@@ -103,8 +99,7 @@ export function BulkLearnerUpload({ cohorts, onDone }: { cohorts: Cohort[]; onDo
       </>)}
 
       {results && (<>
-        <div className="row"><Pill bg="#dcfce7" color="#166534">{count('created')} created</Pill><Pill bg="#fef3c7" color="#92400e">{count('skipped')} skipped</Pill>{count('failed') > 0 && <Pill bg="#fee2e2" color="#991b1b">{count('failed')} failed</Pill>}</div>
-        <div className="tablewrap" style={{ maxHeight: 260, overflowY: 'auto' }}><table><thead><tr><th>Email</th><th>Result</th></tr></thead>
+              <div className="row"><Pill tone="ok">{count('created')} created</Pill><Pill tone="warn">{count('skipped')} skipped</Pill>{count('failed') > 0 && <Pill tone="bad">{count('failed')} failed</Pill>}</div>        <div className="tablewrap" style={{ maxHeight: 260, overflowY: 'auto' }}><table><thead><tr><th>Email</th><th>Result</th></tr></thead>
           <tbody>{results.filter((r) => r.status !== 'created').map((r) => <tr key={r.email}><td>{r.email}</td><td>{r.status}: {r.message}</td></tr>)}
             {results.every((r) => r.status === 'created') && <tr><td colSpan={2}>All learners were created.</td></tr>}</tbody></table></div>
         <div className="row">

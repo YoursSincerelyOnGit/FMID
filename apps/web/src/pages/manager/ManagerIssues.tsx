@@ -43,7 +43,9 @@ export default function ManagerIssues() {
       <button className={`btn ${filter === 'active' ? 'primary' : ''}`} onClick={() => setFilter('active')}>Open</button>
       <button className={`btn ${filter === 'resolved' ? 'primary' : ''}`} onClick={() => setFilter('resolved')}>Resolved</button></>}>
       <ErrorBanner msg={error} />
-      {loading && !data ? <Loading /> : !data?.length ? <Empty>Nothing here.</Empty> : data.map((i) => (
+      {loading && !data ? <Loading /> : !data?.length ? <Empty icon={filter === 'resolved' ? 'checkCircle' : 'message'}>
+        {filter === 'resolved' ? 'No resolved issues.' : 'No open issues.'}
+      </Empty> : data.map((i) => (
         <div key={i.id} className="card">
           <div className="row between"><span><strong>{i.profiles?.full_name}</strong> · {i.category}</span><span><StatusPill status={i.status} /> <span className="muted">{fmtDateTime(i.created_at)}</span></span></div>
           <p style={{ margin: '6px 0' }}>{i.description}</p>

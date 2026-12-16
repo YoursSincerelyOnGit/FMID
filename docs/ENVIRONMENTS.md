@@ -58,6 +58,10 @@ Create **two sites** from the same repository:
 | FMID | `master` | `npm run build` | `apps/web/dist` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` of the **prod** project, optional `VITE_APP_VERSION` |
 Root/working directory for both: `apps/web`. Add a rewrite of all paths to `/index.html` (single-page app). Only ever put the **anon** key in the hosting variables, never the service-role key.
 
+For address lookup in Locations, set `VITE_GEOCODER_URL` to your approved Nominatim-compatible search endpoint. The endpoint must allow browser requests from the app's origin and return `jsonv2` results containing `display_name`, `lat` and `lon`. Configure any provider API credentials on your server or proxy. The app sends the venue address only when a user selects **Find on map**. Staff can also choose a point directly on the map.
+
+To display the approved FMID logo on the sign-in page, place the supplied file in `apps/web/public/brand` and set `VITE_FMID_LOGO_URL` to its public path, such as `/brand/fmid-logo.svg`.
+
 ## Promotion checklist (dev -> master)
 - [ ] Everything works on the DEV site, including the role you changed (learner, facilitator, manager, admin, DEDAT).
 - [ ] New migrations were applied on dev with no errors and `supabase/tests/*.sql` read correctly.

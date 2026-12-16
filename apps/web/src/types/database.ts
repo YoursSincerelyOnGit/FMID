@@ -112,13 +112,13 @@ isOneToOne: false
                   ]
                 },"cohorts": {
                   Row: {
-                    "created_at": string,"ends_on": string | null,"id": string,"name": string,"starts_on": string | null
+                    "course_title": string | null,"cover_path": string | null,"created_at": string,"description": string | null,"ends_on": string | null,"id": string,"name": string,"objectives": string[],"starts_on": string | null,"welcome_text": string | null
                   }
                   Insert: {
-                    "created_at"?: string,"ends_on"?: string | null,"id"?: string,"name": string,"starts_on"?: string | null
+                    "course_title"?: string | null,"cover_path"?: string | null,"created_at"?: string,"description"?: string | null,"ends_on"?: string | null,"id"?: string,"name": string,"objectives"?: string[],"starts_on"?: string | null,"welcome_text"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"ends_on"?: string | null,"id"?: string,"name"?: string,"starts_on"?: string | null
+                    "course_title"?: string | null,"cover_path"?: string | null,"created_at"?: string,"description"?: string | null,"ends_on"?: string | null,"id"?: string,"name"?: string,"objectives"?: string[],"starts_on"?: string | null,"welcome_text"?: string | null
                   }
                   Relationships: [
                     

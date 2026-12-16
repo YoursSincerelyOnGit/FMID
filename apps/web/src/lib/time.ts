@@ -22,6 +22,21 @@ export const monthRange = (isoDate: string) => {
 };
 export const isWeekend = (isoDate: string) => [0, 6].includes(new Date(`${isoDate}T00:00:00Z`).getUTCDay());
 
+const timeFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+/** 'HH:MM' (24h, SAST) for an instant; the format a <input type="time"> expects. */
+export const timeOf = (iso: string | Date) => timeFmt.format(typeof iso === 'string' ? new Date(iso) : iso);
+
+export type Phase = 'scheduled' | 'open' | 'ended';
+/**
+ * What a session is doing RIGHT NOW. Never trusts is_active on its own: check-in stops at the end time even if the
+ * database job that flips is_active has not run yet, so a finished session can never look open.
+ */
+export const sessionPhase = (s: { starts_at: string; ends_at: string; is_active: boolean; closed_at?: string | null }, now = Date.now()): Phase => {
+  if (now >= new Date(s.ends_at).getTime() || (!!s.closed_at && !s.is_active)) return 'ended';
+  if (s.is_active && now >= new Date(s.starts_at).getTime() - 5 * 60_000) return 'open';
+  return 'scheduled';
+};
+
 export const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('en-ZA', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
 export const fmtDay = (isoDate: string) => new Date(`${isoDate}T12:00:00Z`).toLocaleDateString('en-ZA', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
 export const fmtDateTime = (iso: string) => new Date(iso).toLocaleString('en-ZA', { timeZone: TZ, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
